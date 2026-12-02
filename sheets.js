@@ -1,0 +1,400 @@
+/**
+ * Mis finanzas — conexión directa con Google Sheets.
+ * Hace lo mismo que hacía Code.gs en Apps Script, pero desde el navegador con tu cuenta de Google.
+ *
+ * Planilla:
+ *  - "Gastos": registro (A marca temporal, B categoría, C monto, D descripción, E fecha, F mes, G NO SUMAR)
+ *  - "Ingresos": otros ingresos (A fecha, B concepto, C monto, D mes)
+ *  - Una hoja por año ("2026", "2027"…): visor (A:O) + mes a mes (P:AD) + pagos (AF:AQ)
+ */
+(function () {
+  const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
+    'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const HOJA_GASTOS = 'Gastos', HOJA_INGRESOS = 'Ingresos';
+  const COL_CAT = 16, COL_CONCEPTO = 17, COL_ENERO = 18, COL_ANIO = 30, COL_PAGO_ENERO = 32;
+  const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+  const BASE = 'https://sheets.googleapis.com/v4/spreadsheets/';
+
+  /* ================= LOGIN ================= */
+  let token = null, tokenExp = 0, tokenClient = null, esperando = null;
+  try {
+    const t = JSON.parse(localStorage.getItem('mf_token') || 'null');
+    if (t && t.exp > Date.now() + 60000) { token = t.token; tokenExp = t.exp; }
+  } catch (e) {}
+
+  function initAuth() {
+    if (tokenClient || !window.google || !google.accounts) return !!tokenClient;
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: CONFIG.CLIENT_ID,
+      scope: SCOPE,
+      callback: function (r) {
+        const p = esperando; esperando = null;
+        if (r.error) { if (p) p.rej(new Error(r.error)); return; }
+        token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+        try { localStorage.setItem('mf_token', JSON.stringify({ token: token, exp: tokenExp })); } catch (e) {}
+        if (p) p.res(token);
+      },
+      error_callback: function (err) {
+        const p = esperando; esperando = null;
+        if (p) p.rej(new Error(err && err.type === 'popup_closed' ? 'Cerraste la ventana de Google' : 'No se pudo iniciar sesión'));
+      },
+    });
+    return true;
+  }
+
+  // Debe llamarse desde un toque del usuario (abre la ventana de Google)
+  function login(forzar) {
+    if (!initAuth()) return Promise.reject(new Error('Google todavía no cargó, probá de nuevo en un segundo'));
+    return new Promise(function (res, rej) {
+      esperando = { res: res, rej: rej };
+      tokenClient.requestAccessToken({ prompt: forzar ? 'consent' : '' });
+    });
+  }
+  function logueado() { return !!token && tokenExp > Date.now() + 30000; }
+  function logout() {
+    try { if (token && google.accounts) google.accounts.oauth2.revoke(token, function () {}); } catch (e) {}
+    token = null; tokenExp = 0; try { localStorage.removeItem('mf_token'); } catch (e) {}
+  }
+
+  /* ================= HTTP ================= */
+  class AuthError extends Error { constructor() { super('Tenés que volver a entrar con Google'); this.auth = true; } }
+
+  async function req(method, url, body) {
+    if (!logueado()) throw new AuthError();
+    const r = await fetch(url, {
+      method: method,
+      headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 401) { token = null; throw new AuthError(); }
+    if (!r.ok) {
+      let msg = 'Error ' + r.status;
+      try { const j = await r.json(); msg = (j.error && j.error.message) || msg; } catch (e) {}
+      if (r.status === 403) msg = 'Tu cuenta no tiene permiso sobre la planilla (' + msg + ')';
+      throw new Error(msg);
+    }
+    return r.status === 204 ? {} : r.json();
+  }
+  const sid = () => CONFIG.SPREADSHEET_ID;
+  const enc = (r) => encodeURIComponent(r);
+  async function getValues(range) {
+    const j = await req('GET', BASE + sid() + '/values/' + enc(range) + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
+    return j.values || [];
+  }
+  async function batchGet(ranges) {
+    const q = ranges.map(r => 'ranges=' + enc(r)).join('&');
+    const j = await req('GET', BASE + sid() + '/values:batchGet?' + q + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER');
+    return (j.valueRanges || []).map(v => v.values || []);
+  }
+  function setValues(range, values, userEntered) {
+    return req('PUT', BASE + sid() + '/values/' + enc(range) + '?valueInputOption=' + (userEntered ? 'USER_ENTERED' : 'RAW'), { values: values });
+  }
+  function setMany(data) { // data: [{range, values}]
+    return req('POST', BASE + sid() + '/values:batchUpdate', { valueInputOption: 'RAW', data: data });
+  }
+  function clearRange(range) { return req('POST', BASE + sid() + '/values/' + enc(range) + ':clear', {}); }
+  function batchUpdate(requests) { return req('POST', BASE + sid() + ':batchUpdate', { requests: requests }); }
+
+  let _meta = null;
+  async function hojas(forzar) {
+    if (_meta && !forzar) return _meta;
+    const j = await req('GET', BASE + sid() + '?fields=sheets.properties(sheetId,title,index)');
+    _meta = {};
+    (j.sheets || []).forEach(s => { _meta[s.properties.title] = s.properties.sheetId; });
+    return _meta;
+  }
+  async function sheetId(nombre) {
+    let m = await hojas();
+    if (m[nombre] === undefined) m = await hojas(true);
+    if (m[nombre] === undefined) throw new Error('No encuentro la hoja "' + nombre + '"');
+    return m[nombre];
+  }
+
+  /* ================= UTILIDADES ================= */
+  const EPOCH = Date.UTC(1899, 11, 30);
+  function serialDe(y, m, d) { return (Date.UTC(y, m, d) - EPOCH) / 86400000; }
+  function serialISO(iso) { const p = iso.split('-').map(Number); return serialDe(p[0], p[1] - 1, p[2]); }
+  function serialAhora() {
+    const d = new Date();
+    return serialDe(d.getFullYear(), d.getMonth(), d.getDate()) + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400;
+  }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function fechaISO(v) {
+    if (typeof v === 'number' && v > 0) {
+      const d = new Date(EPOCH + Math.floor(v) * 86400000);
+      return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+    }
+    const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? m[3] + '-' + pad(m[2]) + '-' + pad(m[1]) : null;
+  }
+  function num(v) {
+    if (typeof v === 'number') return v;
+    if (v === '' || v === null || v === undefined || typeof v === 'boolean') return 0;
+    let s = String(v).replace(/[^\d,.\-]/g, '');
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else if ((s.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g, '');
+    const n = parseFloat(s); return isNaN(n) ? 0 : n;
+  }
+  function norm(s) { return String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' '); }
+  function col(n) { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+  const celda = (v, f, c) => (v[f - 1] || [])[c - 1];
+  function q(h) { return "'" + h + "'!"; }
+
+  /** Ubica las filas de la tabla "mes a mes" por las etiquetas de las columnas P y Q */
+  function estructura(v, nombre) {
+    const e = { fijos: [], vars: {}, cats: [], ultima: v.length };
+    let sec = '';
+    for (let i = 0; i < v.length; i++) {
+      const a = String(celda(v, i + 1, COL_CAT) || '').trim(), fila = i + 1;
+      if (a === 'INGRESOS') e.sueldo = fila;
+      else if (a === 'OTROS INGRESOS') e.otros = fila;
+      else if (a === 'GASTOS FIJOS') sec = 'F';
+      else if (a === 'TOTAL FIJOS') { e.totalFijos = fila; sec = ''; }
+      else if (a === 'GASTOS VARIABLES') sec = 'V';
+      else if (a === 'TOTAL VARIABLES') { e.totalVar = fila; sec = ''; }
+      else if (a === 'GASTADO') e.gastado = fila;
+      else if (a === 'RESTANTE') e.restante = fila;
+      else if (a === 'DISPONIBLE HOY') e.disponible = fila;
+      else if (a === 'SALDO REAL') e.saldo = fila;
+      else if (a === 'DIFERENCIA') e.diferencia = fila;
+      else if (sec === 'F') e.fijos.push(fila);
+      else if (sec === 'V' && a) { e.vars[a] = fila; e.cats.push(a); }
+    }
+    e.separador = e.totalFijos - 1;
+    e.fijos = e.fijos.filter(f => f !== e.separador);
+    if (!e.sueldo || !e.totalFijos || !e.totalVar || !e.gastado || !e.saldo) throw new Error('La hoja ' + nombre + ' no tiene el formato esperado');
+    return e;
+  }
+  async function leerAnio(anio) {
+    const v = await getValues(q(anio) + 'A1:AQ250');
+    return { v: v, e: estructura(v, String(anio)) };
+  }
+
+  /* ================= LECTURA ================= */
+  async function getInit() {
+    const m = await hojas(true);
+    const anios = Object.keys(m).filter(n => /^\d{4}$/.test(n)).map(Number).sort();
+    const hoy = new Date();
+    let anio = hoy.getFullYear(), mes = hoy.getMonth();
+    if (anios.indexOf(anio) < 0) { anio = anios[anios.length - 1]; mes = 0; }
+    return { anios: anios, anio: anio, mes: mes, meses: MESES };
+  }
+
+  async function getResumen(anio) {
+    anio = Number(anio);
+    const [v, g, ing] = await batchGet([q(anio) + 'A1:AQ250', q(HOJA_GASTOS) + 'A2:G', q(HOJA_INGRESOS) + 'A2:D']);
+    const e = estructura(v, String(anio));
+    const val = (f, m) => num(celda(v, f, COL_ENERO + m));
+
+    const movs = [];
+    g.forEach(function (r, i) {
+      const cat = String(r[1] || '').trim(); if (!cat) return;
+      const f = fechaISO(r[4]); if (!f || Number(f.slice(0, 4)) !== anio) return;
+      movs.push({ fila: i + 2, cat: cat, monto: num(r[2]), desc: String(r[3] || ''), fecha: f, mes: Number(f.slice(5, 7)) - 1, noSuma: r[6] === true });
+    });
+    const ingresos = [];
+    ing.forEach(function (r, i) {
+      const f = fechaISO(r[0]); if (!f || Number(f.slice(0, 4)) !== anio) return;
+      ingresos.push({ fila: i + 2, fecha: f, mes: Number(f.slice(5, 7)) - 1, concepto: String(r[1] || ''), monto: num(r[2]) });
+    });
+
+    const meses = [];
+    for (let m = 0; m < 12; m++) {
+      const fijos = [], porCat = {};
+      e.cats.forEach(c => { porCat[c] = { fijo: 0, var: val(e.vars[c], m) }; });
+      e.fijos.forEach(function (fila) {
+        const cat = String(celda(v, fila, COL_CAT) || '').trim(), nombre = String(celda(v, fila, COL_CONCEPTO) || '').trim();
+        const monto = val(fila, m);
+        if ((!cat && !nombre) || !monto) return;
+        fijos.push({ cat: cat, nombre: nombre, monto: monto, fila: fila, pagado: celda(v, fila, COL_PAGO_ENERO + m) === true, anterior: m > 0 ? val(fila, m - 1) : 0 });
+        if (porCat[cat]) porCat[cat].fijo += monto;
+      });
+      const info = { mes: m, sueldo: val(e.sueldo, m), otros: e.otros ? val(e.otros, m) : 0, gastado: val(e.gastado, m),
+        restanteReal: val(e.saldo, m), fijosTotal: val(e.totalFijos, m), variablesTotal: val(e.totalVar, m), porCat: porCat, fijos: fijos };
+      const hay = movs.some(x => x.mes === m);
+      meses.push(info.sueldo || info.otros || info.gastado || hay ? info : null);
+    }
+    return { anio: anio, categorias: e.cats, meses: meses, movs: movs, ingresos: ingresos };
+  }
+
+  /* ================= GASTOS ================= */
+  // Agrega filas arriba de todo en "Gastos" (lo más nuevo primero), dentro de la tabla
+  async function agregarFilas(filas) {
+    filas = filas.slice().sort((a, b) => b[4] - a[4]);
+    const n = filas.length, id = await sheetId(HOJA_GASTOS);
+    await batchUpdate([{ insertDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: 1, endIndex: 1 + n }, inheritFromBefore: false } }]);
+    await setValues(q(HOJA_GASTOS) + 'A2:G' + (1 + n), filas.map(function (f) {
+      const mes = MESES[Number(fechaISO(f[4]).slice(5, 7)) - 1].toLowerCase();
+      return [f[0], f[1], f[2], f[3], f[4], mes, false];
+    }));
+  }
+
+  async function addGasto(p) {
+    const monto = num(p.monto);
+    if (!p.cat || !monto) throw new Error('Falta categoría o monto');
+    await agregarFilas([[serialAhora(), p.cat, monto, String(p.desc || '').trim(), serialISO(p.fecha)]]);
+    return { ok: true };
+  }
+
+  function planCuotas(monto, modo, n, desde, anio, mes, dia) {
+    const valor = modo === 'total' ? Math.round(monto / n * 100) / 100 : monto;
+    const out = [];
+    for (let k = 0; k <= n - desde; k++) {
+      const d = new Date(anio, mes + k, 1);
+      const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      let m = valor;
+      if (modo === 'total' && desde + k === n) m = Math.round((monto - valor * (n - 1)) * 100) / 100;
+      out.push({ numero: desde + k, monto: m, anio: d.getFullYear(), serial: serialDe(d.getFullYear(), d.getMonth(), Math.min(dia, ult)) });
+    }
+    return out;
+  }
+  async function addCuotas(p) {
+    const n = Math.max(1, Math.floor(Number(p.n)));
+    const desde = Math.min(n, Math.max(1, Math.floor(Number(p.desde) || 1)));
+    const monto = num(p.monto);
+    if (!monto) throw new Error('Falta el monto');
+    const plan = planCuotas(monto, p.modo, n, desde, Number(p.anio), Number(p.mes), Number(p.dia) || 1);
+    const pref = [p.tarjeta, p.desc].map(s => String(s || '').trim()).filter(String).join(' - ');
+    const ts = serialAhora();
+    await agregarFilas(plan.map(c => [ts, p.cat || 'TARJETAS', c.monto, (pref ? pref + ' - ' : '') + 'Cuota ' + c.numero + '/' + n, c.serial]));
+    const anios = {}; plan.forEach(c => { anios[c.anio] = 1; });
+    return { ok: true, cantidad: plan.length, anios: Object.keys(anios).map(Number) };
+  }
+
+  async function deleteMov(p) {
+    const r = (await getValues(q(HOJA_GASTOS) + 'A' + p.fila + ':E' + p.fila))[0] || [];
+    if (String(r[1]).trim() !== p.cat || Math.abs(num(r[2]) - p.monto) > 0.009 || String(r[3]) !== p.desc) {
+      throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+    }
+    const id = await sheetId(HOJA_GASTOS);
+    await batchUpdate([{ deleteDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: p.fila - 1, endIndex: p.fila } } }]);
+    return { ok: true };
+  }
+
+  /* ================= INGRESOS ================= */
+  async function addIngreso(p) {
+    const monto = num(p.monto);
+    if (!monto) throw new Error('Falta el monto');
+    const s = serialISO(p.fecha), mm = Number(p.fecha.slice(5, 7)) - 1;
+    await req('POST', BASE + sid() + '/values/' + enc(q(HOJA_INGRESOS) + 'A1:D1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+      { values: [[s, String(p.concepto || 'Otro').trim(), monto, MESES[mm].toLowerCase() + ' ' + p.fecha.slice(0, 4)]] });
+    return { ok: true };
+  }
+  async function deleteIngreso(p) {
+    const r = (await getValues(q(HOJA_INGRESOS) + 'A' + p.fila + ':C' + p.fila))[0] || [];
+    if (String(r[1]) !== p.concepto || Math.abs(num(r[2]) - p.monto) > 0.009) throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+    const id = await sheetId(HOJA_INGRESOS);
+    await batchUpdate([{ deleteDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: p.fila - 1, endIndex: p.fila } } }]);
+    return { ok: true };
+  }
+
+  /* ================= FIJOS, PAGOS Y SUELDO ================= */
+  async function aplicarFijo(anio, p, desdeMes, nombre, monto, usarFila) {
+    let { v, e } = await leerAnio(anio);
+    const hoja = String(anio);
+    let fila = -1;
+    const buscado = norm(p.nombreOriginal || nombre);
+    if (usarFila && p.fila && e.fijos.indexOf(Number(p.fila)) >= 0 &&
+      String(celda(v, p.fila, COL_CAT) || '').trim() === p.cat && norm(celda(v, p.fila, COL_CONCEPTO)) === norm(p.nombreOriginal)) fila = Number(p.fila);
+    if (fila < 0 && buscado) e.fijos.forEach(f => { if (fila < 0 && String(celda(v, f, COL_CAT) || '').trim() === p.cat && norm(celda(v, f, COL_CONCEPTO)) === buscado) fila = f; });
+    const nMeses = 12 - desdeMes;
+    const rangoMeses = f => q(hoja) + col(COL_ENERO + desdeMes) + f + ':' + col(COL_ENERO + 11) + f;
+    if (p.accion === 'remove') { if (fila > 0) await clearRange(rangoMeses(fila)); return; }
+    if (fila < 0) {
+      const deCat = e.fijos.filter(f => String(celda(v, f, COL_CAT) || '').trim() === p.cat);
+      fila = deCat.length ? deCat[deCat.length - 1] + 1 : e.separador;
+      const id = await sheetId(hoja);
+      await batchUpdate([
+        { insertDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: fila - 1, endIndex: fila }, inheritFromBefore: true } },
+        { setDataValidation: { range: { sheetId: id, startRowIndex: fila - 1, endRowIndex: fila, startColumnIndex: COL_PAGO_ENERO - 1, endColumnIndex: COL_PAGO_ENERO + 11 }, rule: { condition: { type: 'BOOLEAN' }, strict: true } } },
+      ]);
+      await setValues(q(hoja) + 'P' + fila + ':AD' + fila,
+        [[p.cat, nombre, '', '', '', '', '', '', '', '', '', '', '', '', '=SUM(R' + fila + ':AC' + fila + ')']], true);
+      await setValues(q(hoja) + 'AF' + fila + ':AQ' + fila, [Array(12).fill(false)]);
+    } else if (nombre) {
+      await setValues(q(hoja) + 'Q' + fila, [[nombre]]);
+    }
+    await setValues(rangoMeses(fila), [Array(nMeses).fill(monto)]);
+  }
+  async function guardarFijo(p) {
+    const anio = Number(p.anio), nombre = String(p.nombre || '').trim(), monto = num(p.monto);
+    await aplicarFijo(anio, p, Number(p.mes), nombre, monto, true);
+    if (p.seguirAnioSiguiente && (await hojas(true))[String(anio + 1)] !== undefined) await aplicarFijo(anio + 1, p, 0, nombre, monto, false);
+    return { ok: true };
+  }
+
+  async function marcarPago(p) {
+    const hoja = String(p.anio), m = Number(p.mes), fila = Number(p.fila);
+    const { v, e } = await leerAnio(p.anio);
+    if (e.fijos.indexOf(fila) < 0 || String(celda(v, fila, COL_CAT) || '').trim() !== p.cat || norm(celda(v, fila, COL_CONCEPTO)) !== norm(p.nombre)) {
+      throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+    }
+    const data = [];
+    if (p.pagado && p.montoPagado !== undefined && p.montoPagado !== null && p.montoPagado !== '') {
+      const nuevo = num(p.montoPagado), previsto = num(celda(v, fila, COL_ENERO + m));
+      if (Math.abs(nuevo - previsto) > 0.009) {
+        const n = p.aplicar === 'desde' ? 12 - m : 1;
+        data.push({ range: q(hoja) + col(COL_ENERO + m) + fila + ':' + col(COL_ENERO + m + n - 1) + fila, values: [Array(n).fill(nuevo)] });
+      }
+    }
+    data.push({ range: q(hoja) + col(COL_PAGO_ENERO + m) + fila, values: [[!!p.pagado]] });
+    await setMany(data);
+    return { ok: true };
+  }
+
+  async function guardarSueldo(p) {
+    const { e } = await leerAnio(p.anio);
+    const m = Number(p.mes), n = p.siguientes ? 12 - m : 1;
+    await setValues(q(p.anio) + col(COL_ENERO + m) + e.sueldo + ':' + col(COL_ENERO + m + n - 1) + e.sueldo, [Array(n).fill(num(p.monto))]);
+    return { ok: true };
+  }
+  async function guardarRestanteReal(p) {
+    const { e } = await leerAnio(p.anio);
+    const rango = q(p.anio) + col(COL_ENERO + Number(p.mes)) + e.saldo;
+    const v = num(p.monto);
+    if (v === 0) await clearRange(rango); else await setValues(rango, [[v]]);
+    return { ok: true };
+  }
+
+  /* ================= AÑO NUEVO ================= */
+  async function prepararAnio(anio) {
+    anio = Number(anio);
+    const m = await hojas(true);
+    if (m[String(anio)] !== undefined) throw new Error('El año ' + anio + ' ya existe');
+    if (m[String(anio - 1)] === undefined) throw new Error('No encuentro la hoja ' + (anio - 1));
+    const r = await batchUpdate([{ duplicateSheet: { sourceSheetId: m[String(anio - 1)], insertSheetIndex: 0, newSheetName: String(anio) } }]);
+    const nuevoId = r.replies[0].duplicateSheet.properties.sheetId;
+    _meta = null;
+    const hoja = String(anio);
+    let { v, e } = await leerAnio(anio);
+    const dic = COL_ENERO + 11;
+    // quitar fijos que en diciembre ya no estaban (de abajo hacia arriba)
+    const borrar = e.fijos.filter(f => !num(celda(v, f, dic))).sort((a, b) => b - a);
+    if (borrar.length && borrar.length < e.fijos.length) {
+      await batchUpdate(borrar.map(f => ({ deleteDimension: { range: { sheetId: nuevoId, dimension: 'ROWS', startIndex: f - 1, endIndex: f } } })));
+      ({ v, e } = await leerAnio(anio));
+    }
+    const data = [
+      { range: q(hoja) + 'E2', values: [[anio]] },
+      { range: q(hoja) + 'B2', values: [['Mes actual']] },
+      { range: q(hoja) + 'P3', values: [['MES A MES ' + anio]] },
+      { range: q(hoja) + 'R' + e.sueldo + ':AC' + e.sueldo, values: [Array(12).fill(num(celda(v, e.sueldo, dic)) || '')] },
+      { range: q(hoja) + 'R' + e.saldo + ':AC' + e.saldo, values: [Array(12).fill('')] },
+    ];
+    e.fijos.forEach(f => {
+      const vd = num(celda(v, f, dic));
+      if (!vd) return;
+      data.push({ range: q(hoja) + 'R' + f + ':AC' + f, values: [Array(12).fill(vd)] });
+      data.push({ range: q(hoja) + 'AF' + f + ':AQ' + f, values: [Array(12).fill(false)] });
+    });
+    await setMany(data);
+    await clearRange(q(hoja) + 'R' + e.saldo + ':AC' + e.saldo);
+    return { ok: true, anio: anio };
+  }
+
+  window.Finanzas = {
+    login, logout, logueado, initAuth,
+    api: { getInit, getResumen, addGasto, addCuotas, deleteMov, addIngreso, deleteIngreso, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
+    _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
+  };
+})();
