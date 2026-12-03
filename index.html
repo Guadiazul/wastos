@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#6d28d9">
+<meta name="theme-color" content="#120a24">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WASTOS">
@@ -16,7 +16,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{
-    --bg:#f6f3fc; --card:#fff; --ink:#1e1433; --muted:#6b6280; --line:#e9e4f3;
+    --bg:#120a24; --card:#fff; --ink:#f3efff; --muted:#a99cc9; --line:rgba(255,255,255,.12);
     --accent:#6d28d9; --accent-2:#f97316; --accent-soft:#ede9fe;
     --lime:#a3e635; --lime-soft:#ecfccb; --lime-ink:#3f6212; --orange:#f97316;
     --ok:#4d7c0f; --bad:#ea580c; --radius:18px;
@@ -75,7 +75,19 @@
   #donut svg text{fill:#fff}
   .card .ycol .f{background:var(--lime)}
   .card .ycol .s{border-top-color:#fff}
-  .logo{height:86px;width:auto;display:block;margin:-8px 0 -6px -6px}
+  .logo{height:70px;width:auto;display:block;margin:0 0 -2px -4px}
+  /* fondo oscuro */
+  .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
+  .ojo{color:var(--lime)}
+  .ojo.on{background:var(--accent)!important;color:#fff}
+  .chip.on{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff}
+  .yearsel option{color:#1e1433}
+  nav{background:#1a0f33!important;border-top-color:rgba(255,255,255,.1)!important}
+  nav button.on{color:var(--lime)!important}
+  .loading{background:rgba(18,10,36,.7)!important}
+  .sheet{--ink:#1e1433;--muted:#6b6280;--line:#e9e4f3;color:#1e1433}
+  .card{box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #salir{color:var(--muted)}
   .card .ybars:has(.on) .ycol:not(.on){opacity:.6}
 
   /* hero */
@@ -218,7 +230,7 @@
 <div class="app">
   <header>
     <div class="top">
-      <h1 style="margin:0"><img class="logo" src="icons/logo-wastos.png?v=3" alt="Wa$to$"></h1>
+      <h1 style="margin:0"><img class="logo" src="icons/logo-wastos.png?v=4" alt="Wa$to$"></h1>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="ojo" id="ojo" title="Ocultar montos"></button>
         <select id="year" class="yearsel"></select>
