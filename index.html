@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#120a24">
+<meta name="theme-color" content="#0f0624">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WASTOS">
@@ -16,7 +16,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{
-    --bg:#120a24; --card:#fff; --ink:#f3efff; --muted:#a99cc9; --line:rgba(255,255,255,.12);
+    --bg:#0f0624; --card:#fff; --ink:#f3efff; --muted:#a99cc9; --line:rgba(255,255,255,.12);
     --accent:#6d28d9; --accent-2:#f97316; --accent-soft:#ede9fe;
     --lime:#a3e635; --lime-soft:#ecfccb; --lime-ink:#3f6212; --orange:#f97316;
     --ok:#4d7c0f; --bad:#ea580c; --radius:18px;
@@ -28,7 +28,7 @@
   .app{max-width:560px;margin:0 auto;padding:0 14px calc(92px + env(safe-area-inset-bottom))}
 
   /* header */
-  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 8px}
+  header{background:var(--bg);padding:14px 0 0}
   .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
   h1{font-size:20px;margin:0;letter-spacing:-.2px}
   .yearsel{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px}
@@ -76,6 +76,12 @@
   .card .ycol .f{background:var(--lime)}
   .card .ycol .s{border-top-color:#fff}
   .logo{height:70px;width:auto;display:block;margin:0 0 -2px -4px}
+  /* banner: tarjeta que sale desde el costado */
+  .banner{margin:0 0 0 -14px;flex:1;min-width:0;max-width:430px}
+  .banner img{display:block;width:100%;height:auto;max-height:110px;object-fit:cover;object-position:right center}
+  .mesrow{display:flex;align-items:center;gap:8px;padding:8px 0;position:sticky;top:0;z-index:5;background:var(--bg)}
+  .mesrow .yearsel{flex:0 0 auto;padding:6px 8px}
+  .mesrow .months{flex:1;min-width:0;padding:0}
   /* fondo oscuro */
   .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
   .ojo{color:var(--lime)}
@@ -230,14 +236,11 @@
 <div class="app">
   <header>
     <div class="top">
-      <h1 style="margin:0"><img class="logo" src="icons/logo-wastos.png?v=4" alt="Wa$to$"></h1>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button class="ojo" id="ojo" title="Ocultar montos"></button>
-        <select id="year" class="yearsel"></select>
-      </div>
+      <h1 class="banner"><img src="icons/banner-wastos.jpg" alt="Wa$to$"></h1>
+      <button class="ojo" id="ojo" title="Ocultar montos"></button>
     </div>
-    <div class="months" id="months"></div>
   </header>
+  <div class="mesrow"><select id="year" class="yearsel"></select><div class="months" id="months"></div></div>
 
   <!-- INICIO -->
   <section id="v-inicio" class="hidden">
