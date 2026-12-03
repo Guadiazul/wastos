@@ -302,7 +302,6 @@
     <div class="card">
       <div class="row"><h2 style="margin:0">Gastos fijos de <span id="f-mes"></span></h2><b id="f-total"></b></div>
       <div id="f-prog"></div>
-      <p class="muted small" style="margin:6px 0 0">Tocá un gasto para cambiar el monto (desde este mes en adelante). Con <b>Pagar</b> confirmás el pago y revisás si aumentó.</p>
       <div id="f-list"></div>
       <button class="btn sec" id="f-add">+ Agregar gasto fijo</button>
     </div>
@@ -403,16 +402,16 @@ function renderInicio(d){
     <div class="lbl">Disponible hoy · ${S.init.meses[S.mes].toLowerCase()}</div>
     <div class="big ${c.disponible<0?'neg':''}">${fmt(c.disponible)}</div>
     <div class="tras">${c.pendiente>0
-      ? `Después de pagar los fijos pendientes (−<span class="pv">${fmt(c.pendiente)}</span>): <b class="pv">${fmt(c.restante)}</b>`
+      ? `Con deudas saldadas: <b class="pv">${fmt(c.restante)}</b>`
       : `✔ Ya pagaste todos los fijos del mes`}</div>
-    <div class="lbl">Gastos del mes (incluye fijos) ${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</div>${c.otros?`<div class="lbl ingx">Incluye ${fmt(c.otros)} de otros ingresos</div>`:''}
+    <div class="lbl">${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</div>${c.otros?`<div class="lbl ingx">Incluye ${fmt(c.otros)} de otros ingresos</div>`:''}
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="stats">
       <div class="stat"><span>Fijos</span><b>${fmt(c.fijos)}</b></div>
       <div class="stat"><span>Variables</span><b>${fmt(c.variables)}</b></div>
       <div class="stat"><span>de eso, tarjetas</span><b>${fmt(c.tarjetas)}</b></div>
     </div>
-    <div class="real" id="h-real">Saldo real en cuenta: <b>${c.restanteReal?fmt(c.restanteReal):'tocá para cargar'}</b>
+    <div class="real" id="h-real">Saldo real: <b>${c.restanteReal?fmt(c.restanteReal):'tocá para cargar'}</b>
       ${dif!==null?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>`;
   const hr = $('h-real'); if(hr) hr.onclick = editarRestanteReal;
 
@@ -449,7 +448,7 @@ function renderInicio(d){
         <div class="f" style="height:${x.fijos/max*100}%"></div>
       </div>`).join('')}</div>
     <div class="ylab">${meses.map((x,i)=>`<div>${MES_CORTO[i]}${x.existe&&x.sueldo?`<b style="color:${x.restante<0?'var(--bad)':'var(--ok)'}">${compacto(x.restante)}</b>`:''}</div>`).join('')}</div>
-    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + cuotas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span><span>Debajo: lo que queda</span></div>`;
+    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + cuotas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span></div>`;
   $('ychart').querySelectorAll('.ycol[data-m]').forEach(el=>el.onclick=()=>{ S.mes=+el.dataset.m; render(); });
 
   // movimientos
@@ -528,8 +527,7 @@ function renderTarjetas(){
       <div class="stat"><span>Visa</span><b>${fmt(a.Visa)}</b></div>
       <div class="stat"><span>Mastercard</span><b>${fmt(a.Mastercard)}</b></div>
       <div class="stat"><span>${S.init.meses[p2.m]}</span><b>${fmt(b.total)}</b></div>
-    </div>
-    <div class="real">Cierre el ${CIERRE} de cada mes: lo que comprás hasta el ${CIERRE} entra en el resumen del mes siguiente.</div>`;
+    </div>`;
   const lista = compras();
   const act = lista.filter(c=>c.pagas<c.n).sort((x,y)=>(x.ultY-y.ultY)||(x.ultM-y.ultM));
   const fin = lista.filter(c=>c.pagas>=c.n);
@@ -561,7 +559,7 @@ function renderFijos(d){
       <div class="t"><div>${esc(x.concepto)}</div><div class="muted small">${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div>
       <div class="a" style="color:var(--lime-ink)">+${fmt(x.monto)}</div><button class="icon" data-ing="${x.fila}">✕</button></div>`).join('')}</div>
     ${ings.length?`<div class="row" style="margin-top:6px"><span class="muted small">Total del mes</span><b class="sueldo-monto">${fmt(info.sueldo+ings.reduce((a,x)=>a+x.monto,0))}</b></div>`:''}
-    <button class="btn sec" id="f-ing-add" style="margin-top:10px">+ Agregar ingreso (aguinaldo, vacaciones…)</button>`;
+    <button class="btn sec" id="f-ing-add" style="margin-top:10px">+ Agregar ingreso</button>`;
   $('f-sueldo-edit').onclick = editarSueldo;
   $('f-ing-add').onclick = irAIngreso;
   $('f-sueldo').querySelectorAll('[data-ing]').forEach(b=>b.onclick=()=>borrarIngreso(ings.find(x=>x.fila==b.dataset.ing)));
