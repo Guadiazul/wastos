@@ -28,7 +28,7 @@
   .app{max-width:560px;margin:0 auto;padding:0 14px calc(92px + env(safe-area-inset-bottom))}
 
   /* header */
-  header{background:var(--bg);padding:14px 0 0}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px}
   .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
   h1{font-size:20px;margin:0;letter-spacing:-.2px}
   .yearsel{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px}
@@ -77,8 +77,8 @@
   .card .ycol .s{border-top-color:#fff}
   .logo{height:70px;width:auto;display:block;margin:0 0 -2px -4px}
   /* banner: tarjeta que sale desde el costado */
-  .banner{margin:0 0 0 -14px;flex:1;min-width:0;max-width:430px}
-  .banner img{display:block;width:100%;height:auto;max-height:110px;object-fit:cover;object-position:right center}
+  .banner{margin:0 0 0 -14px;flex:0 0 auto}
+  .banner img{display:block;height:62px;width:auto}
   .mesrow{display:flex;align-items:center;gap:8px;padding:8px 0;position:sticky;top:0;z-index:5;background:var(--bg)}
   .mesrow .yearsel{flex:0 0 auto;padding:6px 8px}
   .mesrow .months{flex:1;min-width:0;padding:0}
@@ -237,10 +237,13 @@
   <header>
     <div class="top">
       <h1 class="banner"><img src="icons/banner-wastos.jpg" alt="Wa$to$"></h1>
-      <button class="ojo" id="ojo" title="Ocultar montos"></button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="ojo" id="ojo" title="Ocultar montos"></button>
+        <select id="year" class="yearsel"></select>
+      </div>
     </div>
+    <div class="months" id="months"></div>
   </header>
-  <div class="mesrow"><select id="year" class="yearsel"></select><div class="months" id="months"></div></div>
 
   <!-- INICIO -->
   <section id="v-inicio" class="hidden">
