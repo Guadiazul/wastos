@@ -313,7 +313,7 @@
     <div class="card">
       <h2>Ajustes</h2>
       <div class="two">
-        <div><label class="f" style="margin-top:0">Cobro el día</label><input id="d-cobro" class="in" type="number" inputmode="numeric" min="1" max="31"></div>
+        <div><label class="f" style="margin-top:0">Próximo cobro</label><input id="d-cobro" class="in" type="date"></div>
         <div><label class="f" style="margin-top:0">Tarjeta súper por mes</label><input id="d-super" class="in" inputmode="decimal" placeholder="$ 0"></div>
       </div>
       <button class="btn sec" id="d-cfg">Guardar ajustes</button>
@@ -1018,6 +1018,12 @@ function ajustarCat(){
 }
 
 /* ---------- día a día ---------- */
+function fechaCfg(v){
+  if(v==null||v==='') return '';
+  if(typeof v==='number'){ const d=new Date(Date.UTC(1899,11,30)+v*86400000); return d.toISOString().slice(0,10); }
+  const s=String(v); if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0') : '';
+}
 function superMensual(){ return parseMonto(String(S.plan?.config?.super_mensual||'')); }
 function diasEntre(a, b){ return Math.round((new Date(b+'T00:00') - new Date(a+'T00:00'))/86400000); }
 function isoDe(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -1025,9 +1031,13 @@ function calcDiario(){
   const h=new Date(), hoy=hoyISO(), y=h.getFullYear(), m=h.getMonth();
   const d=S.data[y]; if(!d) return null;
   const c=calcMes(d,m); if(!c.existe) return null;
-  const cobroDia=Math.min(28, Math.max(1, +(S.plan?.config?.dia_cobro)||1));
-  let cobro=new Date(y,m,cobroDia); if(isoDe(cobro)<=hoy) cobro=new Date(y,m+1,cobroDia);
-  const cobroISO=isoDe(cobro), dias=Math.max(1, diasEntre(hoy,cobroISO));
+  // próximo cobro: la fecha que cargaste; si ya pasó (o no hay), el mismo día del mes siguiente
+  let cobroISO = fechaCfg(S.plan?.config?.proximo_cobro);
+  if(!cobroISO || cobroISO<=hoy){
+    const dia = cobroISO ? +cobroISO.slice(8) : Math.min(28, Math.max(1, +(S.plan?.config?.dia_cobro)||7));
+    let c=new Date(y,m+1,dia); cobroISO=isoDe(c);
+  }
+  const dias=Math.max(1, diasEntre(hoy,cobroISO));
   const cuenta = x => !x.noSuma && x.cat!=='TARJETAS' && x.cat!=='AHORRO';
   const gastosHoy=(d.movs||[]).filter(x=>x.fecha===hoy && cuenta(x)).reduce((s,x)=>s+x.monto,0);
   const plan=(S.plan?.plan||[]).filter(p=>!p.hecho && p.fecha>=hoy && p.fecha<cobroISO);
@@ -1085,7 +1095,7 @@ function renderDiario(){
       <div class="t"><div>${esc(p.concepto)}</div><div class="muted small">${p.fecha.slice(8)}/${p.fecha.slice(5,7)}${p.hecho?' · hecho':''}${p.fecha>=dd.cobroISO?' · después del cobro':''}</div></div>
       <div class="a ${p.monto>0?'ent':'sal'} pv">${p.monto>0?'+':''}${fmt(p.monto)}</div></div>`).join('') : '<div class="empty">Nada planeado todavía</div>';
   $('d-plan').querySelectorAll('[data-p]').forEach(el=>el.onclick=()=>editarPlan(items[+el.dataset.p]));
-  $('d-cobro').value = S.plan?.config?.dia_cobro || 1;
+  $('d-cobro').value = dd.cobroISO;
   if(document.activeElement!==$('d-super')){ $('d-super').value = dd.sup ? String(dd.sup) : ''; formatearMonto($('d-super'),true); }
 }
 function editarPlan(p){
@@ -1114,9 +1124,10 @@ function editarPlan(p){
 }
 $('d-add').onclick=()=>editarPlan(null);
 $('d-cfg').onclick=async()=>{
-  const dia=Math.min(28,Math.max(1,+$('d-cobro').value||1)), sup=parseMonto($('d-super').value);
+  const cobro=$('d-cobro').value, sup=parseMonto($('d-super').value);
+  if(!cobro) return toast('Elegí la fecha del próximo cobro');
   busy(true);
-  try{ await run('guardarConfig',{dia_cobro:dia, super_mensual:sup}); toast('Ajustes guardados'); await cargarPlan(); }
+  try{ await run('guardarConfig',{proximo_cobro:cobro, super_mensual:sup}); toast('Ajustes guardados'); await cargarPlan(); }
   catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); }
 };
 
