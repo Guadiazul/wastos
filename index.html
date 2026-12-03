@@ -24,7 +24,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);
     font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-  button,input,select{font:inherit;color:inherit}
+  button,input,select,textarea{font:inherit;color:inherit}
   .app{max-width:560px;margin:0 auto;padding:0 14px calc(92px + env(safe-area-inset-bottom))}
 
   /* header */
@@ -409,7 +409,7 @@ function renderInicio(d){
     <div class="stats">
       <div class="stat"><span>Fijos</span><b>${fmt(c.fijos)}</b></div>
       <div class="stat"><span>Variables</span><b>${fmt(c.variables)}</b></div>
-      <div class="stat"><span>de eso, tarjetas</span><b>${fmt(c.tarjetas)}</b></div>
+      <div class="stat"><span>Tarjetas</span><b>${fmt(c.tarjetas)}</b></div>
     </div>
     <div class="real" id="h-real">Saldo real: <b>${c.restanteReal?fmt(c.restanteReal):'tocá para cargar'}</b>
       ${dif!==null?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>`;
@@ -456,11 +456,11 @@ function renderInicio(d){
   const movs = c.movs.filter(x=>!x.noSuma).sort((a,b)=>a.fila-b.fila);
   $('movs-mes').textContent = S.init.meses[S.mes].toLowerCase()+' '+S.anio;
   $('movs').innerHTML = movs.length? movs.map(x=>`
-    <div class="item"><span class="dot" style="background:${colorCat(x.cat)}"></span>
+    <div class="item tap" data-mov="${x.fila}"><span class="dot" style="background:${colorCat(x.cat)}"></span>
       <div class="t"><div>${esc(x.desc||x.cat)}</div><div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div>
       <div class="a" style="${x.monto<0?'color:var(--ok)':''}">${fmt(x.monto)}</div>
-      <button class="icon" data-del="${x.fila}" title="Borrar">✕</button></div>`).join('') : '<div class="empty">Sin movimientos cargados</div>';
-  $('movs').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>borrarMov(movs.find(x=>x.fila==b.dataset.del)));
+      <span class="muted" style="font-size:18px">›</span></div>`).join('') : '<div class="empty">Sin movimientos cargados</div>';
+  $('movs').querySelectorAll('[data-mov]').forEach(el=>el.onclick=()=>verMov(movs.find(x=>x.fila==el.dataset.mov)));
 
   // pagos de fijos del mes
   const info = d.meses[S.mes];
@@ -682,9 +682,35 @@ async function guardarTarjeta(){
   }catch(e){ toast('Error: '+(e.message||e)); }
   finally{ b.disabled=false; }
 }
+function verMov(x){
+  if(!x) return;
+  const cats = S.data[S.anio].categorias;
+  abrir(`<h3>${esc(x.desc||x.cat)}</h3>
+    <div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}/${x.fecha.slice(0,4)} · <b>${fmt(x.monto,true)}</b></div>
+    <label class="f">Monto</label><input id="e-monto" class="in amount" inputmode="decimal" value="${String(x.monto).replace('.',',')}">
+    <label class="f">Categoría</label><select id="e-cat" class="in">${cats.map(c=>`<option ${c===x.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <label class="f">¿Qué es?</label><textarea id="e-desc" class="in" rows="2" style="resize:vertical">${esc(x.desc)}</textarea>
+    <label class="f">¿Cuándo?</label><input id="e-fecha" class="in" type="date" value="${x.fecha}">
+    <button class="btn" id="e-ok">Guardar cambios</button>
+    <button class="btn danger" id="e-del">Eliminar gasto</button>
+    <button class="btn sec" onclick="cerrar()">Cerrar</button>`);
+  $('e-del').onclick = ()=>borrarMov(x);
+  $('e-ok').onclick = async ()=>{
+    const nuevo = {monto:parseMonto($('e-monto').value), cat:$('e-cat').value, desc:$('e-desc').value.trim(), fecha:$('e-fecha').value||x.fecha};
+    if(!nuevo.monto) return toast('Ingresá un monto');
+    busy(true);
+    try{
+      await run('updateMov',{fila:x.fila, cat:x.cat, monto:x.monto, desc:x.desc, nuevo});
+      cerrar(); toast('Gasto actualizado');
+      const a2=+nuevo.fecha.slice(0,4);
+      await cargar(S.anio,true); if(a2!==S.anio && S.init.anios.includes(a2)) await cargar(a2,true);
+      if(x.cat==='TARJETAS'||nuevo.cat==='TARJETAS') await cargarTarjetas();
+    }catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
+  };
+}
 async function borrarMov(x){
   if(!x || !confirm(`¿Borrar "${x.desc||x.cat}" por ${fmt(x.monto,true)}?`)) return;
-  busy(true);
+  cerrar(); busy(true);
   try{ await run('deleteMov',{anio:S.anio, fila:x.fila, cat:x.cat, monto:x.monto, desc:x.desc}); toast('Borrado'); }
   catch(e){ toast('Error: '+(e.message||e)); }
   finally{ busy(false); }

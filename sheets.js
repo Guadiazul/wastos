@@ -284,6 +284,19 @@
     return { ok: true };
   }
 
+  async function updateMov(p) {
+    const r = (await getValues(q(HOJA_GASTOS) + 'A' + p.fila + ':E' + p.fila))[0] || [];
+    if (String(r[1]).trim() !== p.cat || Math.abs(num(r[2]) - p.monto) > 0.009 || String(r[3]) !== p.desc) {
+      throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+    }
+    const monto = num(p.nuevo.monto);
+    if (!p.nuevo.cat || !monto) throw new Error('Falta categoría o monto');
+    const mes = MESES[Number(p.nuevo.fecha.slice(5, 7)) - 1].toLowerCase();
+    await setValues(q(HOJA_GASTOS) + 'B' + p.fila + ':F' + p.fila,
+      [[p.nuevo.cat, monto, String(p.nuevo.desc || '').trim(), serialISO(p.nuevo.fecha), mes]]);
+    return { ok: true };
+  }
+
   /* ================= INGRESOS ================= */
   async function addIngreso(p) {
     const monto = num(p.monto);
@@ -408,7 +421,7 @@
 
   window.Finanzas = {
     login, logout, logueado, initAuth,
-    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, addIngreso, deleteIngreso, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
+    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
     _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
   };
 })();
