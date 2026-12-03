@@ -1515,7 +1515,7 @@ function privado(on){
   $('ojo').title = on ? 'Mostrar montos' : 'Ocultar montos';
   try{ localStorage.setItem('mf_privado', on?'1':'0'); }catch(e){}
 }
-$('ojo').onclick = ()=>{ const on=!document.body.classList.contains('priv'); privado(on); toast(on?'🙈 Modo secreto: los montos son de mentira':'Montos de verdad'); };
+$('ojo').onclick = ()=>{ const on=!document.body.classList.contains('priv'); privado(on); toast(on?'¿Qué mirá?':'Montos de verdad'); };
 try{ privado(localStorage.getItem('mf_privado')==='1'); }catch(e){ privado(false); }
 
 /* ---------- inicio ---------- */
