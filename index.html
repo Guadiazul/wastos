@@ -99,7 +99,7 @@
   .veredicto.mal{background:rgba(249,115,22,.2);color:#fed7aa}
   .coincide{margin-top:10px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;opacity:.95}
   .coincide.ok{color:var(--lime);font-weight:600}
-  .coincide span{display:flex;gap:6px}
+  .coincide > span{display:flex;gap:6px}
   .coincide button{border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer}
   .coincide .si{background:var(--lime);color:#1a2e05}
   .coincide .no{background:rgba(255,255,255,.15);color:#fff}
@@ -279,13 +279,13 @@
   body.priv .item .a, body.priv #donut svg text, body.priv .ylab b, body.priv #f-total,
   body.priv .sueldo-monto, body.priv .group span:last-child, body.priv #pagos .muted b,
   body.priv .compara b, body.priv .hero .pv, body.priv .ingx, body.priv #f-ingresos .a, body.priv #t-prev .muted, body.priv .tc .monto, body.priv .tc .muted b, body.priv .pv, body.priv .mt .monto, body.priv .sim td:not(:first-child), body.priv .barras b {
-    animation: chiste 5s ease-in-out infinite; user-select:none }
+    user-select:none }
   /* modo secreto: números disparatados que bailan y cambian de color */
   @keyframes chiste{ 0%,100%{color:#a3e635;fill:#a3e635} 33%{color:#fb923c;fill:#fb923c} 66%{color:#c4b5fd;fill:#c4b5fd} }
   @keyframes bailar{ 0%,100%{transform:rotate(-2deg) translateY(0)} 25%{transform:rotate(2deg) translateY(-2px)} 50%{transform:rotate(-1deg) translateY(1px)} 75%{transform:rotate(1.5deg) translateY(-1px)} }
 
   @keyframes chisteOscuro{ 0%,100%{color:#1a2e05} 33%{color:#9a3412} 66%{color:#4c1d95} }
-  body.priv .hoy .n, body.priv .hoy .s{animation:chisteOscuro 5s ease-in-out infinite}
+  body.priv #donut svg text{fill:#a3e635}
   body.priv{font-variant-numeric:tabular-nums}
   /* ojo con mano */
   .ojo{position:relative;overflow:hidden}
@@ -1483,12 +1483,35 @@ function odometro(on){
     });
   }, 450);
 }
+const COLORES_DIG = ['#a3e635','#fb923c','#c4b5fd'], COLORES_DIG_OSC = ['#1a2e05','#c2410c','#5b21b6'];
+function pintarDigitos(){
+  if(!enSecreto()) return;
+  document.querySelectorAll(PRIV_SEL).forEach(el=>{
+    if(el.closest('svg')) return;
+    const cols = el.closest('.hoy') ? COLORES_DIG_OSC : COLORES_DIG;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodos = [];
+    let t; while((t = w.nextNode())){ if(/\d/.test(t.nodeValue) && !t.parentNode.classList?.contains('dg')) nodos.push(t); }
+    let k = 0;
+    nodos.forEach(n=>{
+      const f = document.createDocumentFragment();
+      for(const ch of n.nodeValue){
+        if(/\d/.test(ch)){ const sp=document.createElement('span'); sp.className='dg'; sp.style.color=cols[k++%3]; sp.textContent=ch; f.appendChild(sp); }
+        else f.appendChild(document.createTextNode(ch));
+      }
+      n.parentNode.replaceChild(f, n);
+    });
+  });
+}
+let _pintar = null;
+new MutationObserver(()=>{ if(!enSecreto() || _pintar) return; _pintar = requestAnimationFrame(()=>{ _pintar=null; pintarDigitos(); }); })
+  .observe(document.body, {childList:true, subtree:true, characterData:true});
 function privado(on){
   document.body.classList.toggle('priv',on);
   $('ojo').classList.toggle('on',on);
   if(!$('ojo').querySelector('.cabeza')){ $('ojo').innerHTML = ESPIA; $('ojo').classList.add('espia'); }
   if(S.init) render();
-  // números inventados, quietos (sin contador)
+  // números inventados, quietos, con cada dígito de un color
+  if(on) pintarDigitos();
   $('ojo').title = on ? 'Mostrar montos' : 'Ocultar montos';
   try{ localStorage.setItem('mf_privado', on?'1':'0'); }catch(e){}
 }
