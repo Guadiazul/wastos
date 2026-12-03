@@ -126,7 +126,8 @@
   .ycol{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative;cursor:pointer;border-radius:6px}
   .ybars:has(.on) .ycol:not(.on){opacity:.45}
   .ycol .f{background:var(--accent);border-radius:4px 4px 0 0}
-  .ycol .v{background:var(--orange);opacity:.85}
+  .ycol .v{background:var(--orange);opacity:.9}
+  .ycol .t{background:#e9d5ff;border-radius:4px 4px 0 0}
   .ycol .s{position:absolute;left:-1px;right:-1px;border-top:2px dashed var(--lime-ink)}
   .ylab{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;text-align:center;font-size:10px;color:var(--muted);margin-top:4px}
   .ylab b{display:block;font-size:9px;font-weight:600}
@@ -447,11 +448,12 @@ function renderInicio(d){
   $('ychart').innerHTML = `<div class="ybars">${meses.map((x,i)=>!x.existe?`<div class="ycol"></div>`:`
       <div class="ycol ${i===S.mes?'on':''}" data-m="${i}">
         ${x.sueldo?`<div class="s" style="bottom:${x.sueldo/max*100}%"></div>`:''}
-        <div class="v" style="height:${Math.max(0,x.variables+x.tarjetas)/max*100}%"></div>
+        <div class="t" style="height:${Math.max(0,x.tarjetas)/max*100}%"></div>
+        <div class="v" style="height:${Math.max(0,x.variables)/max*100}%"></div>
         <div class="f" style="height:${x.fijos/max*100}%"></div>
       </div>`).join('')}</div>
     <div class="ylab">${meses.map((x,i)=>`<div>${MES_CORTO[i]}${x.existe&&x.sueldo?`<b style="color:${x.restante<0?'var(--bad)':'var(--ok)'}">${compacto(x.restante)}</b>`:''}</div>`).join('')}</div>
-    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + tarjetas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span></div>`;
+    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables</span><span><i style="background:#e9d5ff"></i>Tarjetas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span></div>`;
   $('ychart').querySelectorAll('.ycol[data-m]').forEach(el=>el.onclick=()=>{ S.mes=+el.dataset.m; render(); });
 
   // movimientos
