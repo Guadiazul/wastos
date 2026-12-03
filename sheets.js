@@ -297,6 +297,75 @@
     return { ok: true };
   }
 
+  /* ================= METAS DE AHORRO ================= */
+  // Hoja "Metas": A nombre · B objetivo · C moneda (ARS/USD) · D fecha meta · E aporte mensual previsto · F creada
+  // Hoja "Aportes": A fecha · B meta · C pesos · D dólares · E cotización
+  // Cada aporte también se registra en "Gastos" como AHORRO (la plata apartada no queda disponible).
+  const HOJA_METAS = 'Metas', HOJA_APORTES = 'Aportes';
+  async function asegurarHojasMetas() {
+    const m = await hojas(true), req = [];
+    if (m[HOJA_METAS] === undefined) req.push({ addSheet: { properties: { title: HOJA_METAS } } });
+    if (m[HOJA_APORTES] === undefined) req.push({ addSheet: { properties: { title: HOJA_APORTES } } });
+    if (!req.length) return;
+    await batchUpdate(req); _meta = null;
+    const data = [];
+    if (m[HOJA_METAS] === undefined) data.push({ range: q(HOJA_METAS) + 'A1:F1', values: [['META', 'OBJETIVO', 'MONEDA', 'FECHA META', 'APORTE MENSUAL', 'CREADA']] });
+    if (m[HOJA_APORTES] === undefined) data.push({ range: q(HOJA_APORTES) + 'A1:E1', values: [['FECHA', 'META', 'PESOS', 'DÓLARES', 'COTIZACIÓN']] });
+    await setMany(data);
+  }
+  async function getMetas() {
+    const m = await hojas();
+    if (m[HOJA_METAS] === undefined) return { metas: [], aportes: [] };
+    const [mv, av] = await batchGet([q(HOJA_METAS) + 'A2:F', q(HOJA_APORTES) + 'A2:E']);
+    const metas = [], aportes = [];
+    mv.forEach(function (r, i) {
+      const nombre = String(r[0] || '').trim(); if (!nombre) return;
+      metas.push({ fila: i + 2, nombre: nombre, objetivo: num(r[1]), moneda: String(r[2] || 'ARS').toUpperCase() === 'USD' ? 'USD' : 'ARS',
+        fecha: fechaISO(r[3]) || '', mensual: num(r[4]) });
+    });
+    av.forEach(function (r, i) {
+      const f = fechaISO(r[0]); if (!f || !r[1]) return;
+      aportes.push({ fila: i + 2, fecha: f, meta: String(r[1]).trim(), pesos: num(r[2]), usd: num(r[3]) });
+    });
+    return { metas: metas, aportes: aportes };
+  }
+  async function guardarMeta(p) {
+    await asegurarHojasMetas();
+    const fila = [String(p.nombre || '').trim(), num(p.objetivo), p.moneda === 'USD' ? 'USD' : 'ARS', p.fecha ? serialISO(p.fecha) : '', num(p.mensual) || '', serialAhora()];
+    if (!fila[0] || !fila[1]) throw new Error('Falta el nombre o el objetivo');
+    if (p.fila) {
+      const r = (await getValues(q(HOJA_METAS) + 'A' + p.fila + ':A' + p.fila))[0] || [];
+      if (String(r[0] || '').trim() !== p.nombreOriginal) throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+      await setValues(q(HOJA_METAS) + 'A' + p.fila + ':E' + p.fila, [fila.slice(0, 5)]);
+      if (p.nombreOriginal !== fila[0]) { // renombrar también en los aportes
+        const av = await getValues(q(HOJA_APORTES) + 'B2:B');
+        const data = [];
+        av.forEach((r, i) => { if (String(r[0] || '').trim() === p.nombreOriginal) data.push({ range: q(HOJA_APORTES) + 'B' + (i + 2), values: [[fila[0]]] }); });
+        if (data.length) await setMany(data);
+      }
+    } else {
+      await req('POST', BASE + sid() + '/values/' + enc(q(HOJA_METAS) + 'A1:F1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { values: [fila] });
+    }
+    return { ok: true };
+  }
+  async function borrarMeta(p) {
+    const r = (await getValues(q(HOJA_METAS) + 'A' + p.fila + ':A' + p.fila))[0] || [];
+    if (String(r[0] || '').trim() !== p.nombre) throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+    const id = await sheetId(HOJA_METAS);
+    await batchUpdate([{ deleteDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: p.fila - 1, endIndex: p.fila } } }]);
+    return { ok: true };
+  }
+  async function addAporte(p) {
+    await asegurarHojasMetas();
+    const signo = p.retiro ? -1 : 1, pesos = num(p.pesos) * signo, usd = num(p.usd) * signo;
+    if (!pesos && !usd) throw new Error('Falta el monto');
+    const s = serialISO(p.fecha), cot = usd && pesos ? Math.abs(pesos / usd) : '';
+    await req('POST', BASE + sid() + '/values/' + enc(q(HOJA_APORTES) + 'A1:E1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+      { values: [[s, p.meta, pesos || '', usd || '', cot]] });
+    if (pesos) await agregarFilas([[serialAhora(), 'AHORRO', pesos, (p.retiro ? 'Retiro de ahorro: ' : 'Ahorro: ') + p.meta, s]]);
+    return { ok: true };
+  }
+
   /* ================= INGRESOS ================= */
   async function addIngreso(p) {
     const monto = num(p.monto);
@@ -421,7 +490,7 @@
 
   window.Finanzas = {
     login, logout, logueado, initAuth,
-    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
+    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, getMetas, guardarMeta, borrarMeta, addAporte, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
     _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
   };
 })();
