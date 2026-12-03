@@ -238,14 +238,14 @@
     await batchUpdate([{ insertDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: 1, endIndex: 1 + n }, inheritFromBefore: false } }]);
     await setValues(q(HOJA_GASTOS) + 'A2:G' + (1 + n), filas.map(function (f) {
       const mes = MESES[Number(fechaISO(f[4]).slice(5, 7)) - 1].toLowerCase();
-      return [f[0], f[1], f[2], f[3], f[4], mes, false];
+      return [f[0], f[1], f[2], f[3], f[4], mes, !!f[5]];
     }));
   }
 
   async function addGasto(p) {
     const monto = num(p.monto);
     if (!p.cat || !monto) throw new Error('Falta categoría o monto');
-    await agregarFilas([[serialAhora(), p.cat, monto, String(p.desc || '').trim(), serialISO(p.fecha)]]);
+    await agregarFilas([[serialAhora(), p.cat, monto, String(p.desc || '').trim(), serialISO(p.fecha), !!p.noSuma]]);
     return { ok: true };
   }
 
@@ -363,6 +363,64 @@
     await req('POST', BASE + sid() + '/values/' + enc(q(HOJA_APORTES) + 'A1:E1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
       { values: [[s, p.meta, pesos || '', usd || '', cot]] });
     if (pesos) await agregarFilas([[serialAhora(), 'AHORRO', pesos, (p.retiro ? 'Retiro de ahorro: ' : 'Ahorro: ') + p.meta, s]]);
+    return { ok: true };
+  }
+
+  /* ================= DÍA A DÍA: plan y configuración ================= */
+  // Hoja "Plan": A fecha · B concepto · C monto (+ entra / − sale) · D hecho
+  // Hoja "Config": A clave · B valor (dia_cobro, super_mensual)
+  async function asegurarHoja(nombre, encabezado) {
+    const m = await hojas(true);
+    if (m[nombre] !== undefined) return;
+    await batchUpdate([{ addSheet: { properties: { title: nombre } } }]); _meta = null;
+    await setValues(q(nombre) + 'A1:' + col(encabezado.length) + '1', [encabezado]);
+  }
+  async function getPlan() {
+    const m = await hojas();
+    const out = { config: {}, plan: [] };
+    const rangos = [];
+    if (m['Config'] !== undefined) rangos.push(q('Config') + 'A2:B');
+    if (m['Plan'] !== undefined) rangos.push(q('Plan') + 'A2:D');
+    if (!rangos.length) return out;
+    const res = await batchGet(rangos); let k = 0;
+    if (m['Config'] !== undefined) { res[k++].forEach(r => { if (r[0]) out.config[String(r[0]).trim()] = r[1]; }); }
+    if (m['Plan'] !== undefined) {
+      res[k++].forEach(function (r, i) {
+        const f = fechaISO(r[0]); if (!f || !r[1]) return;
+        out.plan.push({ fila: i + 2, fecha: f, concepto: String(r[1]), monto: num(r[2]), hecho: r[3] === true });
+      });
+    }
+    return out;
+  }
+  async function guardarConfig(p) {
+    await asegurarHoja('Config', ['CLAVE', 'VALOR']);
+    const v = await getValues(q('Config') + 'A2:B');
+    const filas = v.map(r => [r[0], r[1]]);
+    Object.keys(p).forEach(k => {
+      const i = filas.findIndex(r => String(r[0]).trim() === k);
+      if (i >= 0) filas[i][1] = p[k]; else filas.push([k, p[k]]);
+    });
+    await setValues(q('Config') + 'A2:B' + (filas.length + 1), filas);
+    return { ok: true };
+  }
+  async function guardarPlan(p) {
+    await asegurarHoja('Plan', ['FECHA', 'CONCEPTO', 'MONTO (+ entra / − sale)', 'HECHO']);
+    const fila = [serialISO(p.fecha), String(p.concepto || '').trim(), num(p.monto), !!p.hecho];
+    if (!fila[1] || !fila[2]) throw new Error('Falta concepto o monto');
+    if (p.fila) {
+      const r = (await getValues(q('Plan') + 'B' + p.fila + ':B' + p.fila))[0] || [];
+      if (String(r[0] || '') !== p.conceptoOriginal) throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+      await setValues(q('Plan') + 'A' + p.fila + ':D' + p.fila, [fila]);
+    } else {
+      await req('POST', BASE + sid() + '/values/' + enc(q('Plan') + 'A1:D1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { values: [fila] });
+    }
+    return { ok: true };
+  }
+  async function borrarPlan(p) {
+    const r = (await getValues(q('Plan') + 'B' + p.fila + ':B' + p.fila))[0] || [];
+    if (String(r[0] || '') !== p.concepto) throw new Error('La planilla cambió. Actualizá y probá de nuevo.');
+    const id = await sheetId('Plan');
+    await batchUpdate([{ deleteDimension: { range: { sheetId: id, dimension: 'ROWS', startIndex: p.fila - 1, endIndex: p.fila } } }]);
     return { ok: true };
   }
 
@@ -490,7 +548,7 @@
 
   window.Finanzas = {
     login, logout, logueado, initAuth,
-    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, getMetas, guardarMeta, borrarMeta, addAporte, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
+    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, getMetas, guardarMeta, borrarMeta, addAporte, getPlan, guardarConfig, guardarPlan, borrarPlan, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
     _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
   };
 })();

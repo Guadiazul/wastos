@@ -123,6 +123,19 @@
   .barras .b i{display:block;height:8px;border-radius:99px;background:var(--orange)}
   .consejo{background:rgba(163,230,53,.12);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;color:#ecfccb}
   .btn.chico{width:auto;margin:0;padding:8px 14px;font-size:14px}
+  /* día a día */
+  .hoy{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;background:linear-gradient(135deg,#a3e635,#84cc16)!important;color:#1a2e05!important}
+  .hoy::after{display:none}
+  .hoy .l{font-size:12px;font-weight:600;opacity:.8}
+  .hoy .n{font-size:24px;font-weight:800;letter-spacing:-.5px}
+  .hoy .s{font-size:12px;opacity:.8}
+  .hoy.neg{background:linear-gradient(135deg,#fdba74,#f97316)!important;color:#431407!important}
+  .volver{background:none;border:0;color:var(--lime);font-weight:700;font-size:15px;padding:4px 0 10px;cursor:pointer}
+  .plan .item{cursor:pointer}
+  .plan .ent{color:var(--lime)} .plan .sal{color:#fdba74}
+  .plan .hecho{opacity:.45;text-decoration:line-through}
+  .chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;cursor:pointer}
+  .chk input{width:20px;height:20px;accent-color:#a3e635}
   /* fondo oscuro */
   .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
   .ojo{color:var(--lime)}
@@ -288,6 +301,25 @@
   </header>
 
   <!-- INICIO -->
+  <section id="v-diario" class="hidden">
+    <button class="volver" onclick="irA('inicio')">‹ Volver a Inicio</button>
+    <div class="card hero" id="d-hero"></div>
+    <div id="d-super-wrap"></div>
+    <div class="card plan">
+      <div class="row"><h2 style="margin:0">Lo que viene</h2><button class="btn sec chico" id="d-add">+ Agregar</button></div>
+      <div class="muted small" style="margin-top:6px">Plata que va a entrar o salir antes del cobro (aguinaldo, viajes, regalos…). Cuenta en el cálculo hasta que la marcás como hecha.</div>
+      <div id="d-plan" class="list" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <h2>Ajustes</h2>
+      <div class="two">
+        <div><label class="f" style="margin-top:0">Cobro el día</label><input id="d-cobro" class="in" type="number" inputmode="numeric" min="1" max="31"></div>
+        <div><label class="f" style="margin-top:0">Tarjeta súper por mes</label><input id="d-super" class="in" inputmode="decimal" placeholder="$ 0"></div>
+      </div>
+      <button class="btn sec" id="d-cfg">Guardar ajustes</button>
+    </div>
+  </section>
+
   <section id="v-metas" class="hidden">
     <div class="card hero" id="mt-hero"></div>
     <div class="card">
@@ -307,6 +339,7 @@
   </section>
 
   <section id="v-inicio" class="hidden">
+    <div id="h-hoy-wrap"></div>
     <div class="card hero" id="hero"></div>
     <div id="h-metas-wrap"></div>
     <div class="card" id="pagos"></div>
@@ -322,6 +355,7 @@
       <div id="g-rapidos-wrap" class="hidden"><label class="f">Carga rápida</label><div class="rapidos" id="g-rapidos"></div></div>
       <div id="g-solo-gasto"><label class="f">Categoría</label>
       <div class="cats" id="g-cats"></div>
+      <label class="chk hidden" id="g-super-wrap"><input type="checkbox" id="g-super"> Lo pagué con la tarjeta súper de la empresa</label>
       <div id="g-tarjeta" class="hidden">
         <label class="f">Tarjeta</label>
         <div class="seg" id="t-card"><button data-k="VISA" class="on">Visa</button><button data-k="MASTERCARD">Mastercard</button></div>
@@ -494,7 +528,7 @@ function renderHeader(){
 function render(){
   renderHeader();
   const d = S.data[S.anio]; if(!d) return;
-  renderInicio(d); renderTarjetas(); renderFijos(d); prevTarjeta(); armarRapidos(); renderMetasInicio(); if(S.vista==='metas') renderMetas();
+  renderInicio(d); renderTarjetas(); renderFijos(d); prevTarjeta(); armarRapidos(); renderMetasInicio(); renderHoyInicio(); if(S.vista==='metas') renderMetas(); if(S.vista==='diario') renderDiario();
   $('f-anio').textContent = 'Preparar ' + (Math.max(...S.init.anios)+1);
 }
 
@@ -740,12 +774,16 @@ async function guardarGasto(){
   const anio = +fecha.slice(0,4);
   const b=$('g-save'); b.disabled=true;
   try{
-    await run('addGasto',{cat:S.cat, monto, desc:$('g-desc').value, fecha});
-    $('g-monto').value=''; $('g-desc').value='';
+    const sup = S.cat==='COMIDA' && $('g-super').checked && superMensual()>0;
+    await run('addGasto',{cat:S.cat, monto, desc:(sup?'[Súper] ':'')+$('g-desc').value.trim(), fecha, noSuma:sup});
+    $('g-monto').value=''; $('g-desc').value=''; $('g-super').checked=false;
     if(S.init.anios.includes(anio)){
-      toast('Guardado: '+fmt(monto,true)+' en '+S.cat);
       S.anio=anio; S.mes=+fecha.slice(5,7)-1;
       await cargar(anio,true); render();
+      const dd = calcDiario();
+      if(sup) toast(`Guardado con tarjeta súper · te quedan ${fmt(dd.superResta)} en la tarjeta`);
+      else if(fecha===hoyISO() && dd) toast(`Guardado · ${dd.quedaHoy>=0?'te quedan '+fmt(dd.quedaHoy)+' para hoy':'hoy te pasaste '+fmt(-dd.quedaHoy)}`);
+      else toast('Guardado: '+fmt(monto,true)+' en '+S.cat);
     } else toast('Guardado. Va a aparecer cuando prepares '+anio);
   }catch(e){ toast('Error: '+(e.message||e)); }
   finally{ b.disabled=false; }
@@ -938,12 +976,13 @@ function editarRestanteReal(){
 /* ---------- navegación ---------- */
 function irA(v){
   S.vista=v;
-  ['metas','inicio','cargar','tarjetas','fijos'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+  ['diario','metas','inicio','cargar','tarjetas','fijos'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   window.scrollTo(0,0);
   if(v==='cargar'){ modoCarga('gasto'); setTimeout(()=>$('g-monto').focus(),50); }
   if(v==='tarjetas') renderTarjetas();
   if(v==='metas') renderMetas();
+  if(v==='diario') renderDiario();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>irA(b.dataset.v));
 $('months').onclick = e=>{ const b=e.target.closest('[data-m]'); if(b&&!b.disabled){ S.mes=+b.dataset.m; render(); } };
@@ -974,8 +1013,112 @@ function ajustarCat(){
   $('g-desc-lbl').textContent = t ? '¿Qué compraste?' : '¿Qué es?';
   $('g-desc').placeholder = t ? 'Ej: FRAVEGA - Celular' : 'Ej: Nafta, Super, Uber';
   $('g-tip').classList.toggle('hidden', t);
+  $('g-super-wrap').classList.toggle('hidden', !(S.cat==='COMIDA' && superMensual()>0));
   if(!t){ $('t-prev').innerHTML=''; $('g-save').textContent='Guardar gasto'; } else prevTarjeta();
 }
+
+/* ---------- día a día ---------- */
+function superMensual(){ return parseMonto(String(S.plan?.config?.super_mensual||'')); }
+function diasEntre(a, b){ return Math.round((new Date(b+'T00:00') - new Date(a+'T00:00'))/86400000); }
+function isoDe(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function calcDiario(){
+  const h=new Date(), hoy=hoyISO(), y=h.getFullYear(), m=h.getMonth();
+  const d=S.data[y]; if(!d) return null;
+  const c=calcMes(d,m); if(!c.existe) return null;
+  const cobroDia=Math.min(28, Math.max(1, +(S.plan?.config?.dia_cobro)||1));
+  let cobro=new Date(y,m,cobroDia); if(isoDe(cobro)<=hoy) cobro=new Date(y,m+1,cobroDia);
+  const cobroISO=isoDe(cobro), dias=Math.max(1, diasEntre(hoy,cobroISO));
+  const cuenta = x => !x.noSuma && x.cat!=='TARJETAS' && x.cat!=='AHORRO';
+  const gastosHoy=(d.movs||[]).filter(x=>x.fecha===hoy && cuenta(x)).reduce((s,x)=>s+x.monto,0);
+  const plan=(S.plan?.plan||[]).filter(p=>!p.hecho && p.fecha>=hoy && p.fecha<cobroISO);
+  const planSum=plan.reduce((s,p)=>s+p.monto,0);
+  const pool=c.restante+gastosHoy+planSum;
+  const diario=pool/dias, quedaHoy=diario-gastosHoy;
+  const dow=(h.getDay()+6)%7, diasSemana=Math.min(7-dow, dias);
+  const semana=diario*diasSemana-gastosHoy;
+  const gastadoMes=(d.movs||[]).filter(x=>x.mes===m && x.fecha<=hoy && cuenta(x)).reduce((s,x)=>s+x.monto,0);
+  const promedio=gastadoMes/h.getDate();
+  const sup=superMensual(), pref=hoy.slice(0,7);
+  const superUsado=(d.movs||[]).filter(x=>x.noSuma && x.fecha.startsWith(pref) && /^\[s[uú]per\]/i.test(x.desc)).reduce((s,x)=>s+x.monto,0);
+  const superResta=sup-superUsado, finMes=new Date(y,m+1,0).getDate(), diasMes=finMes-h.getDate()+1;
+  return {cobroISO, dias, gastosHoy, planSum, pool, diario, quedaHoy, semana, diasSemana, promedio, restante:c.restante,
+    sup, superUsado, superResta, superDia:superResta/diasMes, diasMes};
+}
+async function cargarPlan(){
+  try{ S.plan = await run('getPlan'); }catch(e){ if(!e.auth) toast('Error al leer el plan: '+(e.message||e)); S.plan=S.plan||{config:{},plan:[]}; }
+  renderHoyInicio(); if(S.vista==='diario') renderDiario(); if(S.vista==='cargar') ajustarCat();
+}
+function renderHoyInicio(){
+  const w=$('h-hoy-wrap'); if(!w) return;
+  const dd=calcDiario(); if(!dd){ w.innerHTML=''; return; }
+  w.innerHTML=`<div class="card hoy ${dd.quedaHoy<0?'neg':''}" id="h-hoy"><div>
+      <div class="l">${dd.quedaHoy>=0?'Hoy podés gastar':'Hoy te pasaste'}</div>
+      <div class="n pv">${fmt(Math.abs(dd.quedaHoy))}</div>
+      <div class="s pv">${fmt(dd.diario)} por día · ${dd.dias} día${dd.dias>1?'s':''} hasta el cobro</div></div>
+    <div style="font-size:26px;font-weight:800">›</div></div>`;
+  $('h-hoy').onclick=()=>irA('diario');
+}
+function renderDiario(){
+  const dd=calcDiario();
+  if(!dd){ $('d-hero').innerHTML='<div class="lbl">No hay datos del mes actual.</div>'; return; }
+  const cobro=dd.cobroISO.split('-');
+  $('d-hero').innerHTML=`<div class="lbl">${dd.quedaHoy>=0?'Hoy podés gastar':'Hoy ya te pasaste'}</div>
+    <div class="big ${dd.quedaHoy<0?'neg':''}">${fmt(Math.abs(dd.quedaHoy))}</div>
+    <div class="lbl">Hoy gastaste <b class="pv">${fmt(dd.gastosHoy)}</b></div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><span>Por día</span><b>${fmt(dd.diario)}</b></div>
+      <div class="stat"><span>Resto de la semana</span><b>${fmt(dd.semana)}</b></div>
+      <div class="stat"><span>Hasta el ${+cobro[2]}/${+cobro[1]}</span><b>${fmt(dd.pool-dd.gastosHoy)}</b></div>
+    </div>
+    <div class="real">${dd.dias} día${dd.dias>1?'s':''} hasta el cobro · este mes venís gastando <b>${fmt(dd.promedio)}</b> por día${dd.planSum?` · incluye ${dd.planSum>0?'+':''}${fmt(dd.planSum)} de lo que viene`:''}</div>
+    ${dd.pool<0?`<div class="veredicto mal">⚠ Con lo planeado te faltan ${fmt(-dd.pool+dd.gastosHoy)} hasta el cobro. Revisá lo que viene o buscá qué recortar.</div>`:''}`;
+  $('d-super-wrap').innerHTML = dd.sup>0 ? `<div class="card"><div class="row"><h2 style="margin:0">Tarjeta súper</h2><span class="muted small">de ${fmt(dd.sup)}</span></div>
+      <div class="row" style="margin-top:8px"><span class="muted small">Te quedan</span><span class="monto pv" style="font-size:22px;font-weight:700">${fmt(dd.superResta)}</span></div>
+      <div class="progress"><i style="width:${Math.max(0,Math.min(100,dd.superResta/dd.sup*100))}%"></i></div>
+      <div class="muted small">Rinde <b class="pv">${fmt(Math.max(0,dd.superDia))}</b> por día hasta fin de mes (${dd.diasMes} días) · usaste <span class="pv">${fmt(dd.superUsado)}</span></div>
+      <button class="btn sec" id="d-super-cargar">+ Cargar compra con tarjeta súper</button></div>` : '';
+  if($('d-super-cargar')) $('d-super-cargar').onclick=()=>{ irA('cargar'); S.cat='COMIDA';
+    $('g-cats').querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x.dataset.c==='COMIDA')); ajustarCat(); $('g-super').checked=true; $('g-monto').focus(); };
+  const hoy=hoyISO();
+  const items=(S.plan?.plan||[]).filter(p=>p.fecha>=hoy || !p.hecho).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  $('d-plan').innerHTML = items.length ? items.map((p,i)=>`<div class="item ${p.hecho?'hecho':''}" data-p="${i}">
+      <div class="t"><div>${esc(p.concepto)}</div><div class="muted small">${p.fecha.slice(8)}/${p.fecha.slice(5,7)}${p.hecho?' · hecho':''}${p.fecha>=dd.cobroISO?' · después del cobro':''}</div></div>
+      <div class="a ${p.monto>0?'ent':'sal'} pv">${p.monto>0?'+':''}${fmt(p.monto)}</div></div>`).join('') : '<div class="empty">Nada planeado todavía</div>';
+  $('d-plan').querySelectorAll('[data-p]').forEach(el=>el.onclick=()=>editarPlan(items[+el.dataset.p]));
+  $('d-cobro').value = S.plan?.config?.dia_cobro || 1;
+  if(document.activeElement!==$('d-super')){ $('d-super').value = dd.sup ? String(dd.sup) : ''; formatearMonto($('d-super'),true); }
+}
+function editarPlan(p){
+  abrir(`<h3>${p?'Editar':'Agregar a lo que viene'}</h3>
+    <label class="f">¿Qué es?</label><input id="pl-con" class="in" placeholder="Ej: Aguinaldo, viaje a Bariloche" value="${p?esc(p.concepto):''}">
+    <div class="seg" id="pl-tipo" style="margin-top:12px"><button data-t="sale" class="${!p||p.monto<0?'on':''}">Sale plata</button><button data-t="entra" class="${p&&p.monto>0?'on':''}">Entra plata</button></div>
+    <label class="f">Monto</label><input id="pl-monto" class="in amount" inputmode="decimal" value="${p?String(Math.abs(p.monto)).replace('.',','):''}">
+    <label class="f">Fecha</label><input id="pl-fecha" class="in" type="date" value="${p?p.fecha:hoyISO()}">
+    ${p?`<label class="chk"><input type="checkbox" id="pl-hecho" ${p.hecho?'checked':''}> Ya pasó (ya lo cargué como gasto o ingreso)</label>`:''}
+    <button class="btn" id="pl-ok">Guardar</button>
+    ${p?'<button class="btn danger" id="pl-del">Borrar</button>':''}
+    <button class="btn sec" onclick="cerrar()">Cancelar</button>`);
+  let tipo = p&&p.monto>0 ? 'entra' : 'sale';
+  $('pl-tipo').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; tipo=b.dataset.t; $('pl-tipo').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); };
+  $('pl-ok').onclick=async()=>{
+    const m=parseMonto($('pl-monto').value), con=$('pl-con').value.trim();
+    if(!m||!con) return toast('Completá qué es y el monto');
+    busy(true);
+    try{ await run('guardarPlan',{fila:p?p.fila:null, conceptoOriginal:p?p.concepto:'', concepto:con, monto:tipo==='entra'?Math.abs(m):-Math.abs(m), fecha:$('pl-fecha').value||hoyISO(), hecho:p?$('pl-hecho').checked:false});
+      cerrar(); await cargarPlan(); }
+    catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); }
+  };
+  if(p) $('pl-del').onclick=async()=>{ busy(true);
+    try{ await run('borrarPlan',{fila:p.fila, concepto:p.concepto}); cerrar(); await cargarPlan(); }
+    catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); } };
+}
+$('d-add').onclick=()=>editarPlan(null);
+$('d-cfg').onclick=async()=>{
+  const dia=Math.min(28,Math.max(1,+$('d-cobro').value||1)), sup=parseMonto($('d-super').value);
+  busy(true);
+  try{ await run('guardarConfig',{dia_cobro:dia, super_mensual:sup}); toast('Ajustes guardados'); await cargarPlan(); }
+  catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); }
+};
 
 /* ---------- metas de ahorro ---------- */
 const fmtUSD = n => 'US$ ' + new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(n||0);
@@ -1267,6 +1410,7 @@ async function iniciar(){
     irA('cargar');
     cargarTarjetas();
     cargarMetas();
+    cargarPlan();
   }catch(e){ if(!e.auth) toast('No pude abrir la planilla: '+(e.message||e)); S.init=null; }
   finally{ busy(false); }
 }
