@@ -154,8 +154,19 @@
   body.priv .hero .big, body.priv .hero .big + .lbl, body.priv .stat b, body.priv .real b,
   body.priv .item .a, body.priv #donut svg text, body.priv .ylab b, body.priv #f-total,
   body.priv .sueldo-monto, body.priv .group span:last-child, body.priv #pagos .muted b,
-  body.priv .compara b, body.priv .hero .pv, body.priv .ingx, body.priv #f-ingresos .a, body.priv #c-prev .muted, body.priv #c-planes .a {
+  body.priv .compara b, body.priv .hero .pv, body.priv .ingx, body.priv #f-ingresos .a, body.priv #t-prev .muted, body.priv .tc .monto, body.priv .tc .muted b {
     filter:blur(8px); user-select:none; transition:filter .2s }
+  .tc{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:10px;background:#fff}
+  .tc .row{gap:8px}
+  .tc .nom{font-weight:700;font-size:15px;line-height:1.2}
+  .tc .monto{font-size:20px;font-weight:700;letter-spacing:-.5px}
+  .tc .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);gap:8px}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .badge.visa{background:#ede9fe;color:#6d28d9}
+  .badge.master{background:#ffedd5;color:#c2410c}
+  .badge.otra{background:#ecfccb;color:#3f6212}
+  .tc.fin{opacity:.6}
+  details.vieja summary{cursor:pointer;margin-top:12px;font-size:13px;color:var(--muted)}
   .marca{font-weight:900;letter-spacing:.06em;color:var(--accent);text-shadow:2px 2px 0 var(--lime)}
   .login{position:fixed;inset:0;z-index:40;background:linear-gradient(160deg,#4c1d95,#7c3aed 65%,#8b5cf6);display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;color:#fff}
   .login.on{display:flex}
@@ -182,21 +193,33 @@
   </header>
 
   <!-- INICIO -->
-  <section id="v-inicio">
+  <section id="v-inicio" class="hidden">
     <div class="card hero" id="hero"></div>
     <div class="card" id="pagos"></div>
     <div class="card"><h2>¿En qué se va?</h2><div id="donut"></div></div>
     <div class="card"><h2>Tu año</h2><div id="ychart"></div></div>
-    <div class="card"><h2>Movimientos del mes</h2><div id="movs" class="list"></div></div>
+    <div class="card"><h2>Últimos movimientos del mes</h2><div id="movs" class="list"></div></div>
   </section>
 
   <!-- CARGAR -->
-  <section id="v-cargar" class="hidden">
+  <section id="v-cargar">
     <div class="card">
       <div class="seg" id="g-tipo" style="margin-bottom:12px"><button data-t="gasto" class="on">Gasto</button><button data-t="ingreso">Ingreso</button></div>
       <input id="g-monto" class="in amount" inputmode="decimal" placeholder="$ 0" autocomplete="off">
       <div id="g-solo-gasto"><label class="f">Categoría</label>
-      <div class="cats" id="g-cats"></div></div>
+      <div class="cats" id="g-cats"></div>
+      <div id="g-tarjeta" class="hidden">
+        <label class="f">Tarjeta</label>
+        <div class="seg" id="t-card"><button data-k="VISA" class="on">Visa</button><button data-k="MASTERCARD">Mastercard</button></div>
+        <div class="two">
+          <div><label class="f">Cuotas</label><input id="t-n" class="in" type="number" inputmode="numeric" min="1" max="60" value="1"></div>
+          <div><label class="f">El monto es</label><div class="seg" id="t-modo"><button data-m="total" class="on">Total</button><button data-m="cuota">Por cuota</button></div></div>
+        </div>
+        <details class="vieja"><summary>¿Es una compra que ya venías pagando?</summary>
+          <label class="f">La cuota de este próximo resumen es la número</label>
+          <input id="t-desde" class="in" type="number" inputmode="numeric" min="1" value="1">
+        </details>
+      </div></div>
       <div id="g-solo-ingreso" class="hidden"><label class="f">Tipo de ingreso</label>
       <div class="cats" id="g-conceptos"></div></div>
       <label class="f" id="g-desc-lbl">¿Qué es?</label>
@@ -204,40 +227,20 @@
       <datalist id="descs"></datalist>
       <label class="f">¿Cuándo?</label>
       <input id="g-fecha" class="in" type="date">
+      <div id="t-prev"></div>
       <button class="btn" id="g-save">Guardar gasto</button>
       <p class="muted small" id="g-tip" style="margin:10px 2px 0">Tip: para devoluciones cargá el monto en negativo (ej. -15820).</p>
     </div>
   </section>
 
-  <!-- CUOTAS -->
-  <section id="v-cuotas" class="hidden">
+  <!-- TARJETAS -->
+  <section id="v-tarjetas" class="hidden">
+    <div class="card hero" id="t-hero"></div>
     <div class="card">
-      <h2>Compra en cuotas</h2>
-      <div class="two">
-        <div><label class="f" style="margin-top:0">Tarjeta</label>
-          <input id="c-tarjeta" class="in" list="tarjetas" placeholder="VISA" autocomplete="off">
-          <datalist id="tarjetas"><option>VISA</option><option>MASTERCARD</option></datalist></div>
-        <div><label class="f" style="margin-top:0">Categoría</label>
-          <select id="c-cat" class="in"></select></div>
-      </div>
-      <label class="f">¿Qué compraste?</label>
-      <input id="c-desc" class="in" placeholder="Ej: FRAVEGA - Celular" autocomplete="off">
-      <label class="f">Monto</label>
-      <div class="seg" id="c-modo"><button data-m="total" class="on">Total de la compra</button><button data-m="cuota">Valor de cada cuota</button></div>
-      <input id="c-monto" class="in amount" style="margin-top:8px" inputmode="decimal" placeholder="$ 0" autocomplete="off">
-      <div class="two">
-        <div><label class="f">Cantidad de cuotas</label><input id="c-n" class="in" type="number" min="1" max="60" value="3"></div>
-        <div><label class="f">Empiezo en la cuota</label><input id="c-desde" class="in" type="number" min="1" value="1"></div>
-      </div>
-      <div class="two">
-        <div><label class="f">Primer mes a pagar</label><input id="c-mes" class="in" type="month"></div>
-        <div><label class="f">Día del mes</label><input id="c-dia" class="in" type="number" min="1" max="31" value="10"></div>
-      </div>
-      <div id="c-prev"></div>
-      <button class="btn" id="c-save">Cargar cuotas</button>
+      <div class="row"><h2 style="margin:0">Compras con tarjeta</h2><span class="muted small" id="t-count"></span></div>
+      <div id="t-compras"></div>
+      <div id="t-fin"></div>
     </div>
-    <div class="card"><h2>Tarjetas: lo que ya está comprometido</h2><div id="c-comp"></div></div>
-    <div class="card"><h2>Planes de cuotas en curso</h2><div id="c-planes" class="list"></div></div>
   </section>
 
   <!-- FIJOS -->
@@ -260,9 +263,9 @@
 </div>
 
 <nav><div class="in2">
-  <button data-v="inicio" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Inicio</button>
-  <button data-v="cargar" class="plus"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span>Cargar</button>
-  <button data-v="cuotas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Cuotas</button>
+  <button data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Inicio</button>
+  <button data-v="cargar" class="plus on"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span>Cargar</button>
+  <button data-v="tarjetas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Tarjetas</button>
   <button data-v="fijos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Ingresos y fijos</button>
 </div></nav>
 
@@ -280,7 +283,7 @@
 <script>
 const PALETA = ['#6d28d9','#f97316','#65a30d','#a78bfa','#fb923c','#84cc16','#4c1d95','#c2410c','#3f6212','#c4b5fd','#fdba74','#bef264','#7c3aed','#ea580c'];
 const MES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-const S = { init:null, data:{}, anio:null, mes:null, vista:'inicio', cat:null, modo:'total' };
+const S = { init:null, data:{}, anio:null, mes:null, vista:'cargar', cat:null, modo:'total', card:'VISA', tarj:null };
 const $ = id => document.getElementById(id);
 const fmt = (n, dec) => new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0}).format(n||0);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -335,7 +338,7 @@ function renderHeader(){
 function render(){
   renderHeader();
   const d = S.data[S.anio]; if(!d) return;
-  renderInicio(d); renderCuotasInfo(d); renderFijos(d); prevCuotas();
+  renderInicio(d); renderTarjetas(); renderFijos(d); prevTarjeta();
   $('f-anio').textContent = 'Preparar ' + (Math.max(...S.init.anios)+1);
 }
 
@@ -397,11 +400,12 @@ function renderInicio(d){
   $('ychart').querySelectorAll('.ycol[data-m]').forEach(el=>el.onclick=()=>{ S.mes=+el.dataset.m; render(); });
 
   // movimientos
-  const movs = c.movs.slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.fila-a.fila);
+  // solo lo que suma, en el orden en que se cargó (lo último arriba)
+  const movs = c.movs.filter(x=>!x.noSuma).sort((a,b)=>a.fila-b.fila);
   $('movs').innerHTML = movs.length? movs.map(x=>`
     <div class="item"><span class="dot" style="background:${colorCat(x.cat)}"></span>
-      <div class="t"><div>${esc(x.desc||x.cat)}</div><div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}${x.noSuma?' · <b>no suma</b>':''}</div></div>
-      <div class="a" style="${x.noSuma?'text-decoration:line-through;color:var(--muted)':x.monto<0?'color:var(--ok)':''}">${fmt(x.monto)}</div>
+      <div class="t"><div>${esc(x.desc||x.cat)}</div><div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div>
+      <div class="a" style="${x.monto<0?'color:var(--ok)':''}">${fmt(x.monto)}</div>
       <button class="icon" data-del="${x.fila}" title="Borrar">✕</button></div>`).join('') : '<div class="empty">Sin movimientos cargados</div>';
   $('movs').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>borrarMov(movs.find(x=>x.fila==b.dataset.del)));
 
@@ -424,30 +428,71 @@ function renderInicio(d){
 }
 function compacto(n){ const a=Math.abs(n), s=n<0?'-':''; return a>=1e6? s+(a/1e6).toFixed(1).replace('.',',')+'M' : a>=1e3? s+Math.round(a/1e3)+'k' : s+Math.round(a); }
 
-function renderCuotasInfo(d){
-  // comprometido en TARJETAS por mes
-  const t = d.meses.map((x,i)=> x ? calcMes(d,i).tarjetas : 0);
-  const max = Math.max(1,...t);
-  $('c-comp').innerHTML = t.some(v=>v)? `<div class="ybars" style="height:110px">${t.map((v,i)=>`<div class="ycol ${i===S.mes?'on':''}"><div class="f" style="height:${v/max*100}%;background:var(--orange)"></div></div>`).join('')}</div>
-    <div class="ylab">${t.map((v,i)=>`<div>${MES_CORTO[i]}<b>${v?compacto(v):''}</b></div>`).join('')}</div>` : '<div class="empty">No hay cuotas cargadas en '+S.anio+'</div>';
-
-  // planes en curso: agrupa por descripción sin "Cuota x/y"
-  const re = /\s*-?\s*(cuota|crota)\s*(\d+)(\s*\/\s*(\d+))?\s*$/i;
-  const planes = {};
-  d.movs.filter(x=>re.test(x.desc)).forEach(x=>{
-    const k = x.desc.replace(re,'').trim(); const m = x.desc.match(re);
-    const p = planes[k] = planes[k] || {nombre:k, monto:x.monto, cuotas:[], total:m[4]?+m[4]:null};
-    p.cuotas.push({mes:x.mes, n:+m[2]});
+/* ---------- tarjetas ---------- */
+const CIERRE = 26, VTO = 4;   // cierre el 26, vence el 4 (Visa y Mastercard)
+const RE_CUOTA = /^(.*?)[\s\-]*(?:cuota|crota)\s*(\d+)(?:\s*\/\s*(\d+))?\s*$/i;
+function sumaMeses(y, m, k){ const d=new Date(y, m+k, 1); return {y:d.getFullYear(), m:d.getMonth()}; }
+function tarjetaDe(desc){ const t=desc.trim().toUpperCase(); return t.startsWith('MASTER')?'Mastercard':t.startsWith('VISA')?'Visa':'Otra'; }
+function compras(){
+  const hoy = hoyISO(), g = {};
+  (S.tarj||[]).forEach(r=>{
+    const m = r.desc.match(RE_CUOTA); if(!m) return;
+    const base = m[1].replace(/\s+/g,' ').trim(), key = base.toUpperCase();
+    const c = g[key] = g[key] || {base, tarjeta:tarjetaDe(base), filas:[], nTot:0};
+    c.filas.push({num:+m[2], monto:r.monto, fecha:r.fecha});
+    if(m[3]) c.nTot = Math.max(c.nTot, +m[3]);
   });
-  const lista = Object.values(planes).map(p=>{
-    const rest = p.cuotas.filter(c=>c.mes>=S.mes);
-    const ult = Math.max(...p.cuotas.map(c=>c.mes));
-    return {...p, restantes:rest.length, ultimo:ult};
-  }).filter(p=>p.restantes>0).sort((a,b)=>a.ultimo-b.ultimo);
-  $('c-planes').innerHTML = lista.length? lista.map(p=>`
-    <div class="item"><div class="t"><div>${esc(p.nombre)}</div>
-      <div class="muted small">Quedan ${p.restantes} desde ${MES_CORTO[S.mes]} · termina en ${MES_CORTO[p.ultimo]} ${S.anio}</div></div>
-      <div class="a">${fmt(p.monto)}</div></div>`).join('') : '<div class="empty">Ninguno desde este mes</div>';
+  return Object.values(g).map(c=>{
+    c.filas.sort((a,b)=>a.num-b.num);
+    const maxNum = c.filas[c.filas.length-1].num, minNum = c.filas[0].num;
+    const n = Math.max(c.nTot, maxNum);
+    const cuota = c.filas[0].monto;
+    const faltan = n - c.filas.length;                       // cuotas que no están en el registro
+    const total = c.filas.reduce((s,x)=>s+x.monto,0) + cuota*Math.max(0,faltan);
+    const pagas = Math.max(minNum-1, ...c.filas.filter(x=>x.fecha<=hoy).map(x=>x.num), 0);
+    const ult = c.filas[c.filas.length-1];
+    let [uy,um] = ult.fecha.split('-').map(Number); um--;
+    if(n>maxNum){ const z=sumaMeses(uy,um,n-maxNum); uy=z.y; um=z.m; }
+    const resta = c.filas.filter(x=>x.num>pagas).reduce((s,x)=>s+x.monto,0) + cuota*Math.max(0,n-maxNum);
+    const nombre = c.base.replace(/^(VISA|MASTERCARD|MASTER)\s*-\s*/i,'') || c.base;
+    return {nombre, tarjeta:c.tarjeta, n, cuota, total, pagas, pct: pagas/n*100, ultY:uy, ultM:um, resta};
+  });
+}
+function totalMes(y, m){
+  const pref = y+'-'+String(m+1).padStart(2,'0');
+  const out = {total:0, Visa:0, Mastercard:0, Otra:0};
+  (S.tarj||[]).filter(r=>r.fecha.startsWith(pref)).forEach(r=>{ out.total+=r.monto; out[tarjetaDe(r.desc)]+=r.monto; });
+  return out;
+}
+function renderTarjetas(){
+  if(!S.tarj){ $('t-hero').innerHTML='<div class="lbl">Cargando tarjetas…</div>'; return; }
+  const h = new Date(), p = sumaMeses(h.getFullYear(), h.getMonth(), 1), p2 = sumaMeses(h.getFullYear(), h.getMonth(), 2);
+  const a = totalMes(p.y,p.m), b = totalMes(p2.y,p2.m);
+  $('t-hero').innerHTML = `<div class="lbl">Próximo mes · resumen de ${S.init.meses[p.m].toLowerCase()} ${p.y} (vence el ${VTO})</div>
+    <div class="big">${fmt(a.total)}</div>
+    <div class="stats">
+      <div class="stat"><span>Visa</span><b>${fmt(a.Visa)}</b></div>
+      <div class="stat"><span>Mastercard</span><b>${fmt(a.Mastercard)}</b></div>
+      <div class="stat"><span>${S.init.meses[p2.m]}</span><b>${fmt(b.total)}</b></div>
+    </div>
+    <div class="real">Cierre el ${CIERRE} de cada mes: lo que comprás hasta el ${CIERRE} entra en el resumen del mes siguiente.</div>`;
+  const lista = compras();
+  const act = lista.filter(c=>c.pagas<c.n).sort((x,y)=>(x.ultY-y.ultY)||(x.ultM-y.ultM));
+  const fin = lista.filter(c=>c.pagas>=c.n);
+  $('t-count').textContent = act.length ? act.length+' en curso' : '';
+  const card = c => `<div class="tc ${c.pagas>=c.n?'fin':''}">
+      <div class="row"><div class="nom">${esc(c.nombre)}</div><span class="badge ${c.tarjeta==='Visa'?'visa':c.tarjeta==='Mastercard'?'master':'otra'}">${c.tarjeta}</span></div>
+      <div class="row" style="margin-top:6px"><span class="muted small">Total</span><span class="monto">${fmt(c.total)}</span></div>
+      <div class="progress"><i style="width:${Math.min(100,c.pct)}%"></i></div>
+      <div class="meta"><span><b style="color:var(--lime-ink)">${Math.round(c.pct)}% pagado</b> · ${c.pagas} de ${c.n} cuotas</span><span>Última: <b>${MES_CORTO[c.ultM]} ${c.ultY}</b></span></div>
+      ${c.pagas<c.n?`<div class="muted small" style="margin-top:4px">Cuota <b>${fmt(c.cuota)}</b> · falta pagar <b>${fmt(c.resta)}</b></div>`:''}
+    </div>`;
+  $('t-compras').innerHTML = act.length ? act.map(card).join('') : '<div class="empty">No hay compras en cuotas pendientes</div>';
+  $('t-fin').innerHTML = fin.length ? `<details class="vieja"><summary>Ver ${fin.length} terminada${fin.length>1?'s':''}</summary>${fin.map(card).join('')}</details>` : '';
+}
+async function cargarTarjetas(){
+  try{ S.tarj = await run('getTarjetas'); }catch(e){ if(!e.auth) toast('Error al leer tarjetas: '+(e.message||e)); }
+  renderTarjetas();
 }
 
 function renderFijos(d){
@@ -492,9 +537,9 @@ function modoCarga(t){
   $('g-tipo').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   $('g-solo-gasto').classList.toggle('hidden',t!=='gasto'); $('g-solo-ingreso').classList.toggle('hidden',t!=='ingreso');
   $('g-tip').classList.toggle('hidden',t!=='gasto');
-  $('g-desc-lbl').textContent = t==='gasto' ? '¿Qué es?' : 'Detalle';
-  $('g-desc').placeholder = t==='gasto' ? 'Ej: Nafta, Super, Uber' : 'Ej: Aguinaldo 2º semestre';
-  $('g-save').textContent = t==='gasto' ? 'Guardar gasto' : 'Guardar ingreso';
+  if(t!=='gasto'){ $('g-tarjeta').classList.add('hidden'); $('t-prev').innerHTML=''; } else ajustarCat();
+  if(t!=='gasto'){ $('g-desc-lbl').textContent = 'Detalle'; $('g-desc').placeholder = 'Ej: Aguinaldo 2º semestre'; }
+  if(t!=='gasto') $('g-save').textContent = 'Guardar ingreso';
   $('g-save').style.background = t==='gasto' ? '' : 'var(--lime-ink)';
 }
 $('g-tipo').onclick = e=>{ const b=e.target.closest('button'); if(b) modoCarga(b.dataset.t); };
@@ -527,6 +572,7 @@ async function guardarGasto(){
   const monto = parseMonto($('g-monto').value);
   if(!monto) return toast('Ingresá un monto');
   if(!S.cat) return toast('Elegí una categoría');
+  if(S.cat==='TARJETAS') return guardarTarjeta();
   const fecha = $('g-fecha').value || hoyISO();
   const anio = +fecha.slice(0,4);
   const b=$('g-save'); b.disabled=true;
@@ -542,42 +588,45 @@ async function guardarGasto(){
   finally{ b.disabled=false; }
 }
 
-function planLocal(){
-  const monto=parseMonto($('c-monto').value), n=Math.max(1,+$('c-n').value||1);
-  const desde=Math.min(n,Math.max(1,+$('c-desde').value||1));
-  const [y,m]=($('c-mes').value||'').split('-').map(Number); const dia=+$('c-dia').value||1;
-  if(!monto||!y) return null;
+function planTarjeta(){
+  const monto=parseMonto($('g-monto').value), n=Math.max(1,Math.min(60,+$('t-n').value||1));
+  const desde=Math.min(n,Math.max(1,+$('t-desde').value||1));
+  const f=($('g-fecha').value||hoyISO()).split('-').map(Number);
+  // cierre el 26: hasta el 26 entra en el resumen del mes siguiente; después, en el subsiguiente
+  const pr = sumaMeses(f[0], f[1]-1, f[2]<=CIERRE ? 1 : 2);
+  if(!monto) return {n, desde, pr, cuotas:[]};
   const valor = S.modo==='total'? Math.round(monto/n*100)/100 : monto;
   const out=[];
   for(let k=0;k<=n-desde;k++){
-    const d=new Date(y,m-1+k,1); let v=valor;
+    const z=sumaMeses(pr.y,pr.m,k); let v=valor;
     if(S.modo==='total' && desde+k===n) v=Math.round((monto-valor*(n-1))*100)/100;
-    out.push({numero:desde+k, anio:d.getFullYear(), mes:d.getMonth(), monto:v});
+    out.push({numero:desde+k, anio:z.y, mes:z.m, monto:v});
   }
-  return {monto, n, desde, y, m:m-1, dia, cuotas:out};
+  return {monto, n, desde, pr, cuotas:out};
 }
-function prevCuotas(){
-  const p = planLocal();
-  if(!p){ $('c-prev').innerHTML=''; $('c-save').textContent='Cargar cuotas'; return; }
+function prevTarjeta(){
+  if(S.cat!=='TARJETAS' || S.tipo==='ingreso'){ $('t-prev').innerHTML=''; return; }
+  const p = planTarjeta();
+  const head = `<div class="muted small" style="margin-top:10px">La ${p.desde>1?'cuota '+p.desde:'primera cuota'} entra en el resumen de <b>${S.init.meses[p.pr.m].toLowerCase()} ${p.pr.y}</b> (vence el ${VTO}/${p.pr.m+1}).</div>`;
+  if(!p.cuotas.length){ $('t-prev').innerHTML=head; $('g-save').textContent='Guardar compra con tarjeta'; return; }
   const sinLibro = p.cuotas.filter(c=>!S.init.anios.includes(c.anio));
   const totalPlan = p.cuotas.reduce((s,c)=>s+c.monto,0);
-  $('c-prev').innerHTML = `<div class="preview">${p.cuotas.map(c=>`<div class="item"><div class="t">${MES_CORTO[c.mes]} ${c.anio} · Cuota ${c.numero}/${p.n}</div>
+  $('t-prev').innerHTML = head + `<div class="preview">${p.cuotas.map(c=>`<div class="item"><div class="t">${MES_CORTO[c.mes]} ${c.anio} · Cuota ${c.numero}/${p.n}</div>
       <div class="a" style="${S.init.anios.includes(c.anio)?'':'color:var(--bad)'}">${fmt(c.monto,true)}</div></div>`).join('')}</div>
-    <div class="muted small" style="margin-top:6px">${p.cuotas.length} cuotas · total ${fmt(totalPlan,true)}</div>
+    <div class="muted small" style="margin-top:6px">${p.cuotas.length} cuota${p.cuotas.length>1?'s':''} · total ${fmt(totalPlan,true)}</div>
     ${sinLibro.length?`<div class="warn">${sinLibro.length} cuota(s) caen en ${[...new Set(sinLibro.map(c=>c.anio))].join(', ')}: se guardan igual y aparecen en las hojas cuando prepares ese año.</div>`:''}`;
-  $('c-save').textContent = `Cargar ${p.cuotas.length} cuota${p.cuotas.length>1?'s':''}`;
+  $('g-save').textContent = p.n>1 ? `Guardar en ${p.cuotas.length} cuota${p.cuotas.length>1?'s':''}` : 'Guardar compra con tarjeta';
 }
-async function guardarCuotas(){
-  const p = planLocal(); if(!p) return toast('Completá monto y primer mes');
-  if(!$('c-desc').value.trim()) return toast('Poné qué compraste');
-  const b=$('c-save'); b.disabled=true;
+async function guardarTarjeta(){
+  const p = planTarjeta(); if(!p.cuotas.length) return toast('Ingresá un monto');
+  const desc = $('g-desc').value.trim(); if(!desc) return toast('Poné qué compraste');
+  const b=$('g-save'); b.disabled=true;
   try{
-    const r = await run('addCuotas',{cat:$('c-cat').value, tarjeta:$('c-tarjeta').value, desc:$('c-desc').value,
-      modo:S.modo, monto:p.monto, n:p.n, desde:p.desde, anio:p.y, mes:p.m, dia:p.dia});
-    toast(`Listo: ${r.cantidad} cuota(s) cargadas`);
-    $('c-monto').value=''; $('c-desc').value='';
+    const r = await run('addCuotas',{cat:'TARJETAS', tarjeta:S.card, desc, modo:S.modo, monto:p.monto, n:p.n, desde:p.desde, anio:p.pr.y, mes:p.pr.m, dia:VTO});
+    toast(`Listo: ${r.cantidad} cuota${r.cantidad>1?'s':''} en ${S.card==='VISA'?'Visa':'Mastercard'}`);
+    $('g-monto').value=''; $('g-desc').value=''; $('t-n').value=1; $('t-desde').value=1;
     for(const a of r.anios) if(S.init.anios.includes(a)) await cargar(a,true);
-    render();
+    await cargarTarjetas(); render();
   }catch(e){ toast('Error: '+(e.message||e)); }
   finally{ b.disabled=false; }
 }
@@ -587,7 +636,7 @@ async function borrarMov(x){
   try{ await run('deleteMov',{anio:S.anio, fila:x.fila, cat:x.cat, monto:x.monto, desc:x.desc}); toast('Borrado'); }
   catch(e){ toast('Error: '+(e.message||e)); }
   finally{ busy(false); }
-  await cargar(S.anio,true); render();
+  await cargar(S.anio,true); if(x.cat==='TARJETAS') await cargarTarjetas(); render();
 }
 
 /* ---------- modales ---------- */
@@ -697,16 +746,16 @@ function editarRestanteReal(){
 /* ---------- navegación ---------- */
 function irA(v){
   S.vista=v;
-  ['inicio','cargar','cuotas','fijos'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+  ['inicio','cargar','tarjetas','fijos'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   window.scrollTo(0,0);
   if(v==='cargar'){ modoCarga('gasto'); setTimeout(()=>$('g-monto').focus(),50); }
+  if(v==='tarjetas') renderTarjetas();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>irA(b.dataset.v));
 $('months').onclick = e=>{ const b=e.target.closest('[data-m]'); if(b&&!b.disabled){ S.mes=+b.dataset.m; render(); } };
 $('year').onchange = async e=>{ S.anio=+e.target.value; await cargar(S.anio); const d=S.data[S.anio]; if(!d.meses[S.mes]) S.mes=d.meses.findIndex(Boolean); render(); };
 $('g-save').onclick = guardarGasto;
-$('c-save').onclick = guardarCuotas;
 $('f-add').onclick = ()=>editarFijo(null);
 $('salir').onclick = ()=>{ if(confirm('¿Cerrar sesión de Google en esta app?')){ Finanzas.logout(); S.init=null; S.data={}; pedirLogin('Sesión cerrada.'); } };
 $('f-anio').onclick = async ()=>{
@@ -721,15 +770,24 @@ $('f-anio').onclick = async ()=>{
   }catch(e){ toast('Error: '+(e.message||e)); }
   finally{ busy(false); render(); }
 };
-['c-monto','c-n','c-desde','c-mes','c-dia'].forEach(id=>$(id).addEventListener('input',prevCuotas));
-$('c-modo').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; S.modo=b.dataset.m;
-  $('c-modo').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prevCuotas(); };
+['g-monto','t-n','t-desde','g-fecha'].forEach(id=>$(id).addEventListener('input',prevTarjeta));
+$('t-modo').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; S.modo=b.dataset.m;
+  $('t-modo').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prevTarjeta(); };
+$('t-card').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; S.card=b.dataset.k;
+  $('t-card').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); };
+function ajustarCat(){
+  const t = S.cat==='TARJETAS';
+  $('g-tarjeta').classList.toggle('hidden',!t);
+  $('g-desc-lbl').textContent = t ? '¿Qué compraste?' : '¿Qué es?';
+  $('g-desc').placeholder = t ? 'Ej: FRAVEGA - Celular' : 'Ej: Nafta, Super, Uber';
+  $('g-tip').classList.toggle('hidden', t);
+  if(!t){ $('t-prev').innerHTML=''; $('g-save').textContent='Guardar gasto'; } else prevTarjeta();
+}
 
 function armarCategorias(cats){
   $('g-cats').innerHTML = cats.map(c=>`<button class="cat" data-c="${esc(c)}"><span class="dot" style="background:${colorCat(c)}"></span>${esc(c.length>12?c.slice(0,10)+'.':c)}</button>`).join('');
   $('g-cats').onclick = e=>{ const b=e.target.closest('.cat'); if(!b) return; S.cat=b.dataset.c;
-    $('g-cats').querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x===b)); };
-  $('c-cat').innerHTML = cats.map(c=>`<option ${c==='TARJETAS'?'selected':''}>${esc(c)}</option>`).join('');
+    $('g-cats').querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x===b)); ajustarCat(); };
 }
 
 /* ---------- modo privado ---------- */
@@ -769,9 +827,9 @@ async function iniciar(){
     await cargar(S.anio);
     armarCategorias(S.data[S.anio].categorias);
     $('g-fecha').value = hoyISO();
-    const d=new Date(); d.setMonth(d.getMonth()+1);
-    $('c-mes').value = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     render();
+    irA('cargar');
+    cargarTarjetas();
   }catch(e){ if(!e.auth) toast('No pude abrir la planilla: '+(e.message||e)); S.init=null; }
   finally{ busy(false); }
 }

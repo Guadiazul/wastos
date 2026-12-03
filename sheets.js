@@ -217,6 +217,19 @@
     return { anio: anio, categorias: e.cats, meses: meses, movs: movs, ingresos: ingresos };
   }
 
+  /* ================= TARJETAS ================= */
+  // Todas las filas TARJETAS del registro (todos los años), para la pantalla Tarjetas
+  async function getTarjetas() {
+    const g = await getValues(q(HOJA_GASTOS) + 'A2:G');
+    const out = [];
+    g.forEach(function (r, i) {
+      if (String(r[1] || '').trim().toUpperCase() !== 'TARJETAS') return;
+      const f = fechaISO(r[4]); if (!f) return;
+      out.push({ fila: i + 2, monto: num(r[2]), desc: String(r[3] || ''), fecha: f, noSuma: r[6] === true, ts: typeof r[0] === 'number' ? r[0] : 0 });
+    });
+    return out;
+  }
+
   /* ================= GASTOS ================= */
   // Agrega filas arriba de todo en "Gastos" (lo más nuevo primero), dentro de la tabla
   async function agregarFilas(filas) {
@@ -319,8 +332,9 @@
   async function guardarFijo(p) {
     const anio = Number(p.anio), nombre = String(p.nombre || '').trim(), monto = num(p.monto);
     await aplicarFijo(anio, p, Number(p.mes), nombre, monto, true);
-    if (p.seguirAnioSiguiente && (await hojas(true))[String(anio + 1)] !== undefined) await aplicarFijo(anio + 1, p, 0, nombre, monto, false);
-    return { ok: true };
+    let cambiados = 12 - Number(p.mes);
+    if (p.seguirAnioSiguiente && (await hojas(true))[String(anio + 1)] !== undefined) { await aplicarFijo(anio + 1, p, 0, nombre, monto, false); cambiados += 12; }
+    return { ok: true, cambiados: cambiados, sinLugar: [] };
   }
 
   async function marcarPago(p) {
@@ -394,7 +408,7 @@
 
   window.Finanzas = {
     login, logout, logueado, initAuth,
-    api: { getInit, getResumen, addGasto, addCuotas, deleteMov, addIngreso, deleteIngreso, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
+    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, addIngreso, deleteIngreso, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
     _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
   };
 })();
