@@ -78,7 +78,7 @@
   .logo{height:70px;width:auto;display:block;margin:0 0 -2px -4px}
   /* banner: tarjeta que sale desde el costado */
   .banner{margin:0 0 0 -14px;flex:0 0 auto}
-  .banner img{display:block;height:62px;width:auto}
+
   .mesrow{display:flex;align-items:center;gap:8px;padding:8px 0;position:sticky;top:0;z-index:5;background:var(--bg)}
   .mesrow .yearsel{flex:0 0 auto;padding:6px 8px}
   .mesrow .months{flex:1;min-width:0;padding:0}
@@ -279,7 +279,23 @@
   body.priv .item .a, body.priv #donut svg text, body.priv .ylab b, body.priv #f-total,
   body.priv .sueldo-monto, body.priv .group span:last-child, body.priv #pagos .muted b,
   body.priv .compara b, body.priv .hero .pv, body.priv .ingx, body.priv #f-ingresos .a, body.priv #t-prev .muted, body.priv .tc .monto, body.priv .tc .muted b, body.priv .pv, body.priv .mt .monto, body.priv .sim td:not(:first-child), body.priv .barras b {
-    filter:blur(8px); user-select:none; transition:filter .2s }
+    animation: chiste 1.8s ease-in-out infinite; user-select:none }
+  /* modo secreto: números disparatados que bailan y cambian de color */
+  @keyframes chiste{ 0%,100%{color:#a3e635;fill:#a3e635} 33%{color:#fb923c;fill:#fb923c} 66%{color:#c4b5fd;fill:#c4b5fd} }
+  @keyframes bailar{ 0%,100%{transform:rotate(-2deg) translateY(0)} 25%{transform:rotate(2deg) translateY(-2px)} 50%{transform:rotate(-1deg) translateY(1px)} 75%{transform:rotate(1.5deg) translateY(-1px)} }
+  body.priv .hero .big, body.priv .hoy .n, body.priv .mt .monto, body.priv .tc .monto{display:inline-block;animation:chiste 1.8s ease-in-out infinite, bailar .9s ease-in-out infinite}
+  body.priv .stat b{animation:chiste 1.8s ease-in-out infinite, bailar 1.1s ease-in-out infinite}
+  @keyframes chisteOscuro{ 0%,100%{color:#1a2e05} 33%{color:#9a3412} 66%{color:#4c1d95} }
+  body.priv .hoy .n, body.priv .hoy .s{animation:chisteOscuro 1.8s ease-in-out infinite, bailar .9s ease-in-out infinite;display:inline-block}
+  /* ojo con mano */
+  .ojo{position:relative;overflow:hidden}
+  .ojo .mano{position:absolute;inset:0;display:grid;place-items:center;font-size:21px;transform:translateY(-120%) rotate(-35deg);transition:transform .4s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
+  body.priv .ojo .mano{transform:translateY(2px) rotate(0)}
+  /* la palabra se guarda en la billetera */
+  .bwrap{position:relative;display:block}
+  .bwrap img{display:block;height:62px;width:auto}
+  .bwrap .palabra{position:absolute;left:0;top:0;transform-origin:26% 58%;transition:transform .9s cubic-bezier(.55,-0.35,.6,1), opacity .9s ease-in}
+  body.priv .bwrap .palabra{transform:scale(.04) rotate(-35deg);opacity:0;transition:transform .8s cubic-bezier(.5,0,.75,0), opacity .8s ease-in}
   .tc{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:10px;background:#fff}
   .tc .row{gap:8px}
   .tc .nom{font-weight:700;font-size:15px;line-height:1.2}
@@ -307,7 +323,7 @@
 <div class="app">
   <header>
     <div class="top">
-      <h1 class="banner"><img src="icons/banner-wastos.jpg" alt="Wa$to$"></h1>
+      <h1 class="banner"><span class="bwrap"><img src="icons/banner-base.jpg" alt="Wa$to$"><img class="palabra" src="icons/banner-palabra.png" alt=""></span></h1>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="ojo" id="ojo" title="Ocultar montos"></button>
         <button id="year" class="yearsel"></button>
@@ -460,7 +476,12 @@ const PALETA = ['#6d28d9','#f97316','#65a30d','#a78bfa','#fb923c','#84cc16','#4c
 const MES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const S = { init:null, data:{}, anio:null, mes:null, vista:'cargar', cat:null, modo:'total', card:'VISA', tarj:null };
 const $ = id => document.getElementById(id);
-const fmt = (n, dec) => new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0}).format(n||0);
+const fmtReal = (n, dec) => new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0}).format(n||0);
+// Modo secreto: en vez de esconder, inventa montos disparatados (siempre el mismo para cada número)
+const DISPARATES = [69420, 1000000000, 3.14, 42, 7777777, 123456789, 0.5, 404, 8, 99999999, 1234, 2000000000000, 1, 666, 31416];
+function disparate(n){ let h=Math.round(Math.abs(n||0)*100)%2147483647; h=(h*16807)%2147483647; return DISPARATES[h%DISPARATES.length]*(n<0?-1:1); }
+const enSecreto = () => document.body.classList.contains('priv');
+const fmt = (n, dec) => { if(!enSecreto()) return fmtReal(n,dec); const f=disparate(n); return fmtReal(f, f%1!==0); };
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function parseMonto(v){
@@ -657,7 +678,7 @@ function renderInicio(d){
   // sugerencias de descripción
   $('descs').innerHTML = [...new Set(d.movs.map(x=>x.desc).filter(Boolean).reverse())].slice(0,60).map(x=>`<option value="${esc(x)}">`).join('');
 }
-function compacto(n){ const a=Math.abs(n), s=n<0?'-':''; return a>=1e6? s+(a/1e6).toFixed(1).replace('.',',')+'M' : a>=1e3? s+Math.round(a/1e3)+'k' : s+Math.round(a); }
+function compacto(n){ if(enSecreto()) return ['∞','42k','69M','1,2B','🤷','7k','404'][Math.abs(Math.round(n||0))%7]; const a=Math.abs(n), s=n<0?'-':''; return a>=1e6? s+(a/1e6).toFixed(1).replace('.',',')+'M' : a>=1e3? s+Math.round(a/1e3)+'k' : s+Math.round(a); }
 
 /* ---------- tarjetas ---------- */
 const CIERRE = 26, VTO = 4;   // cierre el 26, vence el 4 (Visa y Mastercard)
@@ -1164,7 +1185,7 @@ $('d-cfg').onclick=async()=>{
 };
 
 /* ---------- metas de ahorro ---------- */
-const fmtUSD = n => 'US$ ' + new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(n||0);
+const fmtUSD = n => 'US$ ' + new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(enSecreto()?disparate(n):(n||0));
 const fmtM = (n, mon) => mon==='USD' ? fmtUSD(n) : fmt(n);
 function mesesEntre(aISO, bISO){ const a=aISO.split('-').map(Number), b=bISO.split('-').map(Number); return (b[0]-a[0])*12 + (b[1]-a[1]); }
 function frase(p){
@@ -1417,11 +1438,12 @@ const OJO_CERRADO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 function privado(on){
   document.body.classList.toggle('priv',on);
   $('ojo').classList.toggle('on',on);
-  $('ojo').innerHTML = on ? OJO_CERRADO : OJO_ABIERTO;
+  if(!$('ojo').querySelector('.mano')) $('ojo').innerHTML = OJO_ABIERTO + '<span class="mano">🤚</span>';
+  if(S.init) render();
   $('ojo').title = on ? 'Mostrar montos' : 'Ocultar montos';
   try{ localStorage.setItem('mf_privado', on?'1':'0'); }catch(e){}
 }
-$('ojo').onclick = ()=>{ const on=!document.body.classList.contains('priv'); privado(on); toast(on?'Montos ocultos':'Montos visibles'); };
+$('ojo').onclick = ()=>{ const on=!document.body.classList.contains('priv'); privado(on); toast(on?'🙈 Modo secreto: los montos son de mentira':'Montos de verdad'); };
 try{ privado(localStorage.getItem('mf_privado')==='1'); }catch(e){ privado(false); }
 
 /* ---------- inicio ---------- */
