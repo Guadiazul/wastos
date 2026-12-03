@@ -372,9 +372,12 @@ function calcMes(d, m){
   out.sueldo = info.sueldo; out.otros = info.otros||0; out.ingresos = out.sueldo+out.otros; out.restanteReal = info.restanteReal;
   out.fijos = info.fijosTotal; out.variables = info.variablesTotal;
   Object.entries(info.porCat).forEach(([k,v])=>{ out.porCat[k]=v.fijo+v.var; });
-  out.tarjetas = out.porCat.TARJETAS||0;
+  // Tarjetas va aparte: no se cuenta dentro de fijos ni de variables
+  const tj = info.porCat.TARJETAS || {fijo:0, var:0};
+  out.tarjetas = (tj.fijo||0) + (tj.var||0);
+  out.fijos -= (tj.fijo||0); out.variables -= (tj.var||0);
   out.movs = d.movs.filter(x=>x.mes===m);
-  out.total = info.gastado || (out.fijos+out.variables); out.restante = out.ingresos-out.total;
+  out.total = info.gastado || (out.fijos+out.variables+out.tarjetas); out.restante = out.ingresos-out.total;
   out.pendiente = info.fijos.filter(f=>!f.pagado).reduce((a,f)=>a+f.monto,0);
   out.disponible = out.restante + out.pendiente;
   return out;
@@ -444,11 +447,11 @@ function renderInicio(d){
   $('ychart').innerHTML = `<div class="ybars">${meses.map((x,i)=>!x.existe?`<div class="ycol"></div>`:`
       <div class="ycol ${i===S.mes?'on':''}" data-m="${i}">
         ${x.sueldo?`<div class="s" style="bottom:${x.sueldo/max*100}%"></div>`:''}
-        <div class="v" style="height:${Math.max(0,x.variables)/max*100}%"></div>
+        <div class="v" style="height:${Math.max(0,x.variables+x.tarjetas)/max*100}%"></div>
         <div class="f" style="height:${x.fijos/max*100}%"></div>
       </div>`).join('')}</div>
     <div class="ylab">${meses.map((x,i)=>`<div>${MES_CORTO[i]}${x.existe&&x.sueldo?`<b style="color:${x.restante<0?'var(--bad)':'var(--ok)'}">${compacto(x.restante)}</b>`:''}</div>`).join('')}</div>
-    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + cuotas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span></div>`;
+    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + tarjetas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span></div>`;
   $('ychart').querySelectorAll('.ycol[data-m]').forEach(el=>el.onclick=()=>{ S.mes=+el.dataset.m; render(); });
 
   // movimientos
