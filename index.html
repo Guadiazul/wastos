@@ -136,6 +136,22 @@
   .plan .hecho{opacity:.45;text-decoration:line-through}
   .chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;cursor:pointer}
   .chk input{width:20px;height:20px;accent-color:#a3e635}
+  /* calendario flotante */
+  #year{font-weight:700;font-size:15px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+  #year::after{content:' ▾';opacity:.7;font-size:12px}
+  .cal{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:30;width:280px;background:#1a0f33;border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:12px;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+  .cal.on{display:block}
+  .cal .yr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .cal .yr b{font-size:17px}
+  .cal .yr button{border:0;background:rgba(255,255,255,.1);color:#fff;width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer}
+  .cal .yr button:disabled{opacity:.25}
+  .cal .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cal .gr button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#f3efff;border-radius:12px;padding:10px 0;font-size:14px;cursor:pointer}
+  .cal .gr button.on{background:var(--accent);border-color:var(--accent);font-weight:700}
+  .cal .gr button.actual{border-color:var(--lime)}
+  .cal .gr button:disabled{opacity:.3}
+  header{position:sticky}
+  header .top{position:relative}
   /* fondo oscuro */
   .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
   .ojo{color:var(--lime)}
@@ -294,10 +310,11 @@
       <h1 class="banner"><img src="icons/banner-wastos.jpg" alt="Wa$to$"></h1>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="ojo" id="ojo" title="Ocultar montos"></button>
-        <select id="year" class="yearsel"></select>
+        <button id="year" class="yearsel"></button>
       </div>
+      <div class="cal" id="cal"></div>
     </div>
-    <div class="months" id="months"></div>
+
   </header>
 
   <!-- INICIO -->
@@ -520,11 +537,27 @@ function calcMes(d, m){
 
 /* ---------- render ---------- */
 function renderHeader(){
-  $('year').innerHTML = S.init.anios.map(a=>`<option ${a===S.anio?'selected':''}>${a}</option>`).join('');
-  const d = S.data[S.anio];
-  $('months').innerHTML = MES_CORTO.map((m,i)=>`<button class="chip ${i===S.mes?'on':''}" data-m="${i}" ${d&&!d.meses[i]?'disabled':''}>${m}</button>`).join('');
-  const on = $('months').querySelector('.on'); if(on) on.scrollIntoView({inline:'center',block:'nearest'});
+  $('year').textContent = MES_CORTO[S.mes]+' '+S.anio;
+  if($('cal').classList.contains('on')) renderCal();
 }
+S.calAnio = null;
+function renderCal(){
+  const a = S.calAnio, anios = S.init.anios, d = S.data[a], h = new Date();
+  $('cal').innerHTML = `<div class="yr"><button data-y="-1" ${anios.indexOf(a)<=0?'disabled':''}>‹</button><b>${a}</b><button data-y="1" ${anios.indexOf(a)>=anios.length-1?'disabled':''}>›</button></div>
+    <div class="gr">${MES_CORTO.map((m,i)=>`<button data-m="${i}" class="${a===S.anio&&i===S.mes?'on':''} ${a===h.getFullYear()&&i===h.getMonth()?'actual':''}" ${d&&!d.meses[i]?'disabled':''}>${m}</button>`).join('')}</div>`;
+}
+$('year').onclick = async e=>{
+  e.stopPropagation();
+  const c=$('cal'); if(c.classList.contains('on')){ c.classList.remove('on'); return; }
+  S.calAnio = S.anio; renderCal(); c.classList.add('on');
+};
+$('cal').onclick = async e=>{
+  e.stopPropagation();
+  const y=e.target.closest('[data-y]'), m=e.target.closest('[data-m]');
+  if(y && !y.disabled){ const i=S.init.anios.indexOf(S.calAnio)+(+y.dataset.y); S.calAnio=S.init.anios[i]; renderCal(); await cargar(S.calAnio); renderCal(); return; }
+  if(m && !m.disabled){ S.anio=S.calAnio; S.mes=+m.dataset.m; await cargar(S.anio); $('cal').classList.remove('on'); render(); }
+};
+document.addEventListener('click', ()=>$('cal').classList.remove('on'));
 function render(){
   renderHeader();
   const d = S.data[S.anio]; if(!d) return;
@@ -985,8 +1018,7 @@ function irA(v){
   if(v==='diario') renderDiario();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>irA(b.dataset.v));
-$('months').onclick = e=>{ const b=e.target.closest('[data-m]'); if(b&&!b.disabled){ S.mes=+b.dataset.m; render(); } };
-$('year').onchange = async e=>{ S.anio=+e.target.value; await cargar(S.anio); const d=S.data[S.anio]; if(!d.meses[S.mes]) S.mes=d.meses.findIndex(Boolean); render(); };
+
 $('g-save').onclick = guardarGasto;
 $('f-add').onclick = ()=>editarFijo(null);
 $('salir').onclick = ()=>{ if(confirm('¿Cerrar sesión de Google en esta app?')){ Finanzas.logout(); S.init=null; S.data={}; pedirLogin('Sesión cerrada.'); } };
