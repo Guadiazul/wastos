@@ -418,6 +418,35 @@ function parseMonto(v){
   else if((s.match(/\./g)||[]).length>1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g,'');
   const n = parseFloat(s); return isNaN(n)?0:n;
 }
+/* Puntos de miles mientras se escribe (1.000.000) y coma para decimales */
+function formatearMonto(el, sinCursor){
+  const v = el.value, pos = el.selectionStart==null ? v.length : el.selectionStart;
+  const antes = v.slice(0,pos).replace(/[^\d,\-]/g,'').length;
+  const neg = v.trim().startsWith('-');
+  const limpio = v.replace(/[^\d,]/g,'');
+  const i = limpio.indexOf(',');
+  let ent = i<0 ? limpio : limpio.slice(0,i);
+  const dec = i<0 ? null : limpio.slice(i+1).replace(/,/g,'').slice(0,2);
+  ent = ent.replace(/^0+(?=\d)/,'');
+  const out = (neg?'-':'') + ent.replace(/\B(?=(\d{3})+(?!\d))/g,'.') + (dec!==null ? ','+dec : '');
+  if(out===v) return;
+  el.value = out;
+  if(sinCursor || document.activeElement!==el) return;
+  let c=0, p=0; while(p<out.length && c<antes){ if(/[\d,\-]/.test(out[p])) c++; p++; }
+  try{ el.setSelectionRange(p,p); }catch(e){}
+}
+const esMonto = el => el && el.tagName==='INPUT' && el.getAttribute('inputmode')==='decimal';
+document.addEventListener('beforeinput', e=>{
+  const el=e.target; if(!esMonto(el) || e.data!=='.') return;
+  // el punto lo pone la app; si escriben "." lo tomamos como coma decimal
+  e.preventDefault();
+  if(el.value.includes(',')) return;
+  const a=el.selectionStart, b=el.selectionEnd;
+  el.value = el.value.slice(0,a)+','+el.value.slice(b); el.setSelectionRange(a+1,a+1);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+}, true);
+document.addEventListener('input', e=>{ if(esMonto(e.target)) formatearMonto(e.target); }, true);
+
 async function run(fn, ...args){
   try{ return await Finanzas.api[fn](...args); }
   catch(e){ if(e && e.auth){ pedirLogin('Tu sesión de Google venció. Entrá de nuevo para seguir.'); } throw e; }
@@ -800,7 +829,7 @@ async function borrarMov(x){
 }
 
 /* ---------- modales ---------- */
-function abrir(html){ $('sheet').innerHTML=html; $('scrim').classList.add('on'); }
+function abrir(html){ $('sheet').innerHTML=html; $('sheet').querySelectorAll('input[inputmode="decimal"]').forEach(el=>{ if(el.value) formatearMonto(el,true); }); $('scrim').classList.add('on'); }
 function cerrar(){ $('scrim').classList.remove('on'); }
 $('scrim').onclick = e=>{ if(e.target.id==='scrim') cerrar(); };
 
