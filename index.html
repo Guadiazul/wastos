@@ -43,6 +43,41 @@
   .muted{color:var(--muted)} .small{font-size:13px}
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 
+  /* recuadros violetas con verde y naranja (como el principal) */
+  .card{--ink:#fff;--muted:#d9cdf7;--line:rgba(255,255,255,.14);--accent-soft:rgba(255,255,255,.14);
+    --lime-ink:#bef264;--lime-soft:rgba(163,230,53,.2);--ok:#bef264;--bad:#fdba74;
+    background:linear-gradient(155deg,#3b0f7a,#5b21b6 70%,#6d28d9);color:#fff;position:relative;overflow:hidden;
+    box-shadow:0 6px 18px rgba(76,29,149,.18)}
+  .card::after{content:'';position:absolute;left:-50px;bottom:-50px;width:130px;height:130px;border-radius:50%;
+    background:var(--lime);opacity:.13;pointer-events:none}
+  .card:nth-of-type(even)::after{left:auto;right:-50px;background:var(--orange);opacity:.16}
+  .card h2{color:var(--lime)!important}
+  .card .in{color:#1e1433;border-color:transparent}
+  .card .in:focus{box-shadow:0 0 0 3px rgba(163,230,53,.45)}
+  .card .cat{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
+  .card .cat.on{background:var(--lime);border-color:var(--lime);color:#1a2e05}
+  .card .seg{background:rgba(255,255,255,.12)}
+  .card .seg button{color:#fff}
+  .card .seg button.on{background:var(--lime);color:#1a2e05}
+  .card .btn{background:var(--orange);box-shadow:0 4px 14px rgba(249,115,22,.35)}
+  .card .btn.sec{background:var(--lime-soft);color:var(--lime-ink);box-shadow:none}
+  .card .btn.danger{background:rgba(253,186,116,.18);color:#fdba74;box-shadow:none}
+  .card .pay{background:var(--orange);color:#fff}
+  .card .pay.ok{background:var(--lime-soft);color:var(--lime-ink)}
+  .card .progress > i{background:var(--lime)}
+  .card .preview{background:rgba(0,0,0,.18)}
+  .card .tc{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+  .card .dot{box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
+  .card .icon{color:#d9cdf7}
+  .card .alerta{background:rgba(249,115,22,.18);border-color:rgba(249,115,22,.4);color:#fed7aa}
+  #donut svg path{stroke:rgba(255,255,255,.7);stroke-width:1}
+  #donut svg circle{stroke-opacity:1}
+  #donut svg text{fill:#fff}
+  .card .ycol .f{background:var(--lime)}
+  .card .ycol .s{border-top-color:#fff}
+  .logo{height:64px;width:auto;display:block;margin:-8px 0 -8px -6px}
+  .card .ybars:has(.on) .ycol:not(.on){opacity:.6}
+
   /* hero */
   .hero{background:linear-gradient(145deg,#4c1d95,#7c3aed 70%,#8b5cf6);color:#fff;position:relative;overflow:hidden}
   .hero::after{content:'';position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:var(--orange);opacity:.25}
@@ -183,7 +218,7 @@
 <div class="app">
   <header>
     <div class="top">
-      <h1 class="marca">WASTOS</h1>
+      <h1 style="margin:0"><img class="logo" src="icons/logo-wastos.png" alt="WASTOS"></h1>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="ojo" id="ojo" title="Ocultar montos"></button>
         <select id="year" class="yearsel"></select>
@@ -198,7 +233,6 @@
     <div class="card" id="pagos"></div>
     <div class="card"><h2>¿En qué se va?</h2><div id="donut"></div></div>
     <div class="card"><h2>Tu año</h2><div id="ychart"></div></div>
-    <div class="card"><h2>Últimos movimientos del mes</h2><div id="movs" class="list"></div></div>
   </section>
 
   <!-- CARGAR -->
@@ -231,6 +265,7 @@
       <button class="btn" id="g-save">Guardar gasto</button>
       <p class="muted small" id="g-tip" style="margin:10px 2px 0">Tip: para devoluciones cargá el monto en negativo (ej. -15820).</p>
     </div>
+    <div class="card"><div class="row"><h2 style="margin:0">Movimientos del mes</h2><span class="muted small" id="movs-mes"></span></div><div id="movs" class="list" style="margin-top:8px"></div></div>
   </section>
 
   <!-- TARJETAS -->
@@ -396,12 +431,13 @@ function renderInicio(d){
         <div class="f" style="height:${x.fijos/max*100}%"></div>
       </div>`).join('')}</div>
     <div class="ylab">${meses.map((x,i)=>`<div>${MES_CORTO[i]}${x.existe&&x.sueldo?`<b style="color:${x.restante<0?'var(--bad)':'var(--ok)'}">${compacto(x.restante)}</b>`:''}</div>`).join('')}</div>
-    <div class="keys"><span><i style="background:var(--accent)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + cuotas</span><span><i style="border-top:2px dashed var(--lime-ink);height:0;border-radius:0"></i>Sueldo</span><span>Debajo: lo que queda</span></div>`;
+    <div class="keys"><span><i style="background:var(--lime)"></i>Fijos</span><span><i style="background:var(--orange)"></i>Variables + cuotas</span><span><i style="border-top:2px dashed #fff;height:0;border-radius:0"></i>Sueldo</span><span>Debajo: lo que queda</span></div>`;
   $('ychart').querySelectorAll('.ycol[data-m]').forEach(el=>el.onclick=()=>{ S.mes=+el.dataset.m; render(); });
 
   // movimientos
   // solo lo que suma, en el orden en que se cargó (lo último arriba)
   const movs = c.movs.filter(x=>!x.noSuma).sort((a,b)=>a.fila-b.fila);
+  $('movs-mes').textContent = S.init.meses[S.mes].toLowerCase()+' '+S.anio;
   $('movs').innerHTML = movs.length? movs.map(x=>`
     <div class="item"><span class="dot" style="background:${colorCat(x.cat)}"></span>
       <div class="t"><div>${esc(x.desc||x.cat)}</div><div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div>
