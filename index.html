@@ -279,13 +279,13 @@
   body.priv .item .a, body.priv #donut svg text, body.priv .ylab b, body.priv #f-total,
   body.priv .sueldo-monto, body.priv .group span:last-child, body.priv #pagos .muted b,
   body.priv .compara b, body.priv .hero .pv, body.priv .ingx, body.priv #f-ingresos .a, body.priv #t-prev .muted, body.priv .tc .monto, body.priv .tc .muted b, body.priv .pv, body.priv .mt .monto, body.priv .sim td:not(:first-child), body.priv .barras b {
-    animation: chiste 1.8s ease-in-out infinite; user-select:none }
+    animation: chiste 5s ease-in-out infinite; user-select:none }
   /* modo secreto: números disparatados que bailan y cambian de color */
   @keyframes chiste{ 0%,100%{color:#a3e635;fill:#a3e635} 33%{color:#fb923c;fill:#fb923c} 66%{color:#c4b5fd;fill:#c4b5fd} }
   @keyframes bailar{ 0%,100%{transform:rotate(-2deg) translateY(0)} 25%{transform:rotate(2deg) translateY(-2px)} 50%{transform:rotate(-1deg) translateY(1px)} 75%{transform:rotate(1.5deg) translateY(-1px)} }
 
   @keyframes chisteOscuro{ 0%,100%{color:#1a2e05} 33%{color:#9a3412} 66%{color:#4c1d95} }
-  body.priv .hoy .n, body.priv .hoy .s{animation:chisteOscuro 1.8s ease-in-out infinite}
+  body.priv .hoy .n, body.priv .hoy .s{animation:chisteOscuro 5s ease-in-out infinite}
   body.priv{font-variant-numeric:tabular-nums}
   /* ojo con mano */
   .ojo{position:relative;overflow:hidden}
@@ -1479,9 +1479,9 @@ function odometro(on){
       if(el.closest('.scrim:not(.on)')) return;
       const dir = k % 2 ? 1 : -1;               // unos suben, otros bajan
       const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let t; while((t = w.nextNode())){ const v = girar(t.nodeValue, dir, _tick % 3 ? 1 : 2); if(v !== t.nodeValue) t.nodeValue = v; }
+      let t; while((t = w.nextNode())){ const v = girar(t.nodeValue, dir, 1); if(v !== t.nodeValue) t.nodeValue = v; }
     });
-  }, 90);
+  }, 450);
 }
 function privado(on){
   document.body.classList.toggle('priv',on);
