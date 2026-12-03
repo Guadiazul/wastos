@@ -1488,7 +1488,7 @@ function privado(on){
   $('ojo').classList.toggle('on',on);
   if(!$('ojo').querySelector('.cabeza')){ $('ojo').innerHTML = ESPIA; $('ojo').classList.add('espia'); }
   if(S.init) render();
-  odometro(on);
+  // números inventados, quietos (sin contador)
   $('ojo').title = on ? 'Mostrar montos' : 'Ocultar montos';
   try{ localStorage.setItem('mf_privado', on?'1':'0'); }catch(e){}
 }
