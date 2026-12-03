@@ -97,6 +97,12 @@
   .veredicto{border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;font-weight:600}
   .veredicto.ok{background:rgba(163,230,53,.16);color:#d9f99d}
   .veredicto.mal{background:rgba(249,115,22,.2);color:#fed7aa}
+  .coincide{margin-top:10px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;opacity:.95}
+  .coincide.ok{color:var(--lime);font-weight:600}
+  .coincide span{display:flex;gap:6px}
+  .coincide button{border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer}
+  .coincide .si{background:var(--lime);color:#1a2e05}
+  .coincide .no{background:rgba(255,255,255,.15);color:#fff}
   /* fondo oscuro */
   .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
   .ojo{color:var(--lime)}
@@ -441,8 +447,14 @@ function renderInicio(d){
       <div class="stat"><span>Tarjetas</span><b>${fmt(c.tarjetas)}</b></div>
     </div>
     <div class="real" id="h-real">Saldo real: <b>${c.restanteReal?fmt(c.restanteReal):'tocá para cargar'}</b>
-      ${dif!==null?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>`;
+      ${dif!==null?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>
+    ${c.restanteReal && Math.abs(c.restanteReal-c.disponible)<1
+      ? `<div class="coincide ok">✔ Coincide con lo disponible hoy</div>`
+      : `<div class="coincide"><div>¿Tu saldo real es <b class="pv">${fmt(c.disponible)}</b>?</div>
+          <span><button class="si" id="h-si">Sí, coincide</button><button class="no" id="h-no">No</button></span></div>`}`;
   const hr = $('h-real'); if(hr) hr.onclick = editarRestanteReal;
+  if($('h-si')) $('h-si').onclick = ()=>guardarSaldo(Math.round(c.disponible), '✔ Saldo real actualizado');
+  if($('h-no')) $('h-no').onclick = editarRestanteReal;
 
   // donut
   const items = Object.entries(c.porCat).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
@@ -839,16 +851,19 @@ function editarSueldo(){
     catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
   };
 }
+async function guardarSaldo(monto, msg){
+  busy(true);
+  try{ await run('guardarRestanteReal',{anio:S.anio, mes:S.mes, monto}); cerrar(); await cargar(S.anio,true); if(msg) toast(msg); }
+  catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
+}
 function editarRestanteReal(){
-  const info = S.data[S.anio].meses[S.mes];
-  abrir(`<h3>Saldo real en cuenta</h3><div class="muted small">Lo que efectivamente tenés hoy. Sirve para ver la diferencia con lo calculado.</div>
-    <label class="f">Monto</label><input id="m-monto" class="in amount" inputmode="decimal" value="${info.restanteReal?String(info.restanteReal).replace('.',','):''}">
+  const info = S.data[S.anio].meses[S.mes], disp = calcMes(S.data[S.anio], S.mes).disponible;
+  abrir(`<h3>Saldo real</h3><div class="muted small">Lo que efectivamente tenés hoy.</div>
+    <button class="btn sec" id="m-coincide" style="margin-top:14px">✔ Coincide con disponible hoy (${fmt(disp)})</button>
+    <label class="f">O escribí cuánto tenés</label><input id="m-monto" class="in amount" inputmode="decimal" value="${info.restanteReal?String(info.restanteReal).replace('.',','):''}">
     <button class="btn" id="m-ok">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>`);
-  $('m-ok').onclick = async ()=>{
-    busy(true);
-    try{ await run('guardarRestanteReal',{anio:S.anio, mes:S.mes, monto:parseMonto($('m-monto').value)}); cerrar(); await cargar(S.anio,true); }
-    catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
-  };
+  $('m-coincide').onclick = ()=>guardarSaldo(Math.round(disp), '✔ Saldo real actualizado');
+  $('m-ok').onclick = ()=>guardarSaldo(parseMonto($('m-monto').value));
 }
 
 /* ---------- navegación ---------- */
