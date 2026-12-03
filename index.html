@@ -82,6 +82,21 @@
   .mesrow{display:flex;align-items:center;gap:8px;padding:8px 0;position:sticky;top:0;z-index:5;background:var(--bg)}
   .mesrow .yearsel{flex:0 0 auto;padding:6px 8px}
   .mesrow .months{flex:1;min-width:0;padding:0}
+  /* carga rápida */
+  .rapidos{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+  .rapidos::-webkit-scrollbar{display:none}
+  .rapido{flex:0 0 auto;border:1px solid rgba(163,230,53,.5);background:rgba(163,230,53,.12);color:#ecfccb;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .rapido small{opacity:.7;font-weight:500;margin-left:4px;font-size:10px}
+  /* me alcanza */
+  .sim{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  .sim th{font-weight:600;color:var(--muted);text-align:right;padding:4px 2px;font-size:11px}
+  .sim th:first-child,.sim td:first-child{text-align:left}
+  .sim td{padding:7px 2px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+  .sim .neg{color:#fdba74;font-weight:700}
+  .sim .pos{color:var(--lime);font-weight:700}
+  .veredicto{border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;font-weight:600}
+  .veredicto.ok{background:rgba(163,230,53,.16);color:#d9f99d}
+  .veredicto.mal{background:rgba(249,115,22,.2);color:#fed7aa}
   /* fondo oscuro */
   .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
   .ojo{color:var(--lime)}
@@ -259,6 +274,7 @@
     <div class="card">
       <div class="seg" id="g-tipo" style="margin-bottom:12px"><button data-t="gasto" class="on">Gasto</button><button data-t="ingreso">Ingreso</button></div>
       <input id="g-monto" class="in amount" inputmode="decimal" placeholder="$ 0" autocomplete="off">
+      <div id="g-rapidos-wrap" class="hidden"><label class="f">Carga rápida</label><div class="rapidos" id="g-rapidos"></div></div>
       <div id="g-solo-gasto"><label class="f">Categoría</label>
       <div class="cats" id="g-cats"></div>
       <div id="g-tarjeta" class="hidden">
@@ -290,6 +306,15 @@
   <!-- TARJETAS -->
   <section id="v-tarjetas" class="hidden">
     <div class="card hero" id="t-hero"></div>
+    <div class="card">
+      <h2>¿Me alcanza?</h2>
+      <div class="two">
+        <div><label class="f" style="margin-top:0">Monto total</label><input id="s-monto" class="in" inputmode="decimal" placeholder="$ 0" autocomplete="off"></div>
+        <div><label class="f" style="margin-top:0">Cuotas</label><input id="s-n" class="in" type="number" inputmode="numeric" min="1" max="60" value="3"></div>
+      </div>
+      <label class="f">Fecha de la compra</label><input id="s-fecha" class="in" type="date">
+      <div id="s-res"></div>
+    </div>
     <div class="card">
       <div class="row"><h2 style="margin:0">Compras con tarjeta</h2><span class="muted small" id="t-count"></span></div>
       <div id="t-compras"></div>
@@ -394,7 +419,7 @@ function renderHeader(){
 function render(){
   renderHeader();
   const d = S.data[S.anio]; if(!d) return;
-  renderInicio(d); renderTarjetas(); renderFijos(d); prevTarjeta();
+  renderInicio(d); renderTarjetas(); renderFijos(d); prevTarjeta(); armarRapidos();
   $('f-anio').textContent = 'Preparar ' + (Math.max(...S.init.anios)+1);
 }
 
@@ -867,6 +892,56 @@ function ajustarCat(){
   if(!t){ $('t-prev').innerHTML=''; $('g-save').textContent='Guardar gasto'; } else prevTarjeta();
 }
 
+/* ---------- carga rápida ---------- */
+function armarRapidos(){
+  const cont = {}, hoy = hoyISO();
+  Object.values(S.data).forEach(d=>(d.movs||[]).forEach(x=>{
+    if(x.noSuma || x.cat==='TARJETAS' || !x.desc || x.fecha>hoy) return;
+    const k = x.desc.trim().toLowerCase().replace(/\s+/g,' ');
+    if(k.length<2) return;
+    const c = cont[k] = cont[k] || {n:0, desc:x.desc.trim(), cat:x.cat, ult:''};
+    c.n++; if(x.fecha>=c.ult){ c.ult=x.fecha; c.cat=x.cat; c.desc=x.desc.trim(); }
+  }));
+  const top = Object.values(cont).filter(c=>c.n>=2).sort((a,b)=>b.n-a.n||b.ult.localeCompare(a.ult)).slice(0,8);
+  $('g-rapidos-wrap').classList.toggle('hidden', !top.length);
+  $('g-rapidos').innerHTML = top.map((c,i)=>`<button class="rapido" data-i="${i}">${esc(c.desc)}<small>${esc(c.cat)}</small></button>`).join('');
+  $('g-rapidos').onclick = e=>{ const b=e.target.closest('.rapido'); if(!b) return; const c=top[+b.dataset.i];
+    S.cat=c.cat; $('g-cats').querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x.dataset.c===c.cat)); ajustarCat();
+    $('g-desc').value=c.desc; $('g-monto').focus(); };
+}
+
+/* ---------- ¿me alcanza? ---------- */
+async function simular(){
+  const monto=parseMonto($('s-monto').value), n=Math.max(1,Math.min(60,+$('s-n').value||1));
+  if(!monto){ $('s-res').innerHTML='<div class="muted small" style="margin-top:10px">Poné el monto y las cuotas para ver cómo quedan tus próximos meses.</div>'; return; }
+  const f=($('s-fecha').value||hoyISO()).split('-').map(Number);
+  const pr=sumaMeses(f[0], f[1]-1, f[2]<=CIERRE?1:2), cuota=Math.round(monto/n*100)/100;
+  const filas=[];
+  for(let k=0;k<n;k++){
+    const z=sumaMeses(pr.y,pr.m,k);
+    if(S.init.anios.includes(z.y) && !S.data[z.y]){ try{ await cargar(z.y); }catch(e){} }
+    const d=S.data[z.y], c=d? calcMes(d,z.m) : null;
+    const tj=totalMes(z.y,z.m).total;
+    filas.push({...z, tj, nuevo:tj+cuota, queda: c&&c.existe&&c.sueldo ? c.restante-cuota : null});
+  }
+  const malos=filas.filter(x=>x.queda!==null && x.queda<0), sinDato=filas.filter(x=>x.queda===null);
+  $('s-res').innerHTML = `<div class="muted small" style="margin-top:10px">${n} cuota${n>1?'s':''} de <b>${fmt(cuota)}</b> · la primera en el resumen de ${S.init.meses[pr.m].toLowerCase()} ${pr.y}</div>
+    <table class="sim"><tr><th>Mes</th><th>Tarjeta hoy</th><th>Con esta compra</th><th>Te quedaría</th></tr>
+    ${filas.map(x=>`<tr><td>${MES_CORTO[x.m]} ${String(x.y).slice(2)}</td><td>${fmt(x.tj)}</td><td>${fmt(x.nuevo)}</td>
+      <td class="${x.queda===null?'':x.queda<0?'neg':'pos'}">${x.queda===null?'—':fmt(x.queda)}</td></tr>`).join('')}</table>
+    <div class="veredicto ${malos.length?'mal':'ok'}">${malos.length
+      ? `⚠ En ${malos.map(x=>MES_CORTO[x.m]).join(', ')} te pasarías: te faltarían hasta ${fmt(-Math.min(...malos.map(x=>x.queda)))}.`
+      : `✔ Te alcanza en todos los meses que tienen sueldo cargado.`}${sinDato.length?`<div class="small" style="font-weight:400;margin-top:4px;opacity:.85">Sin datos de sueldo para ${sinDato.map(x=>MES_CORTO[x.m]+' '+x.y).join(', ')}.</div>`:''}</div>
+    <button class="btn sec" id="s-cargar">Cargar esta compra</button>`;
+  $('s-cargar').onclick=()=>{
+    irA('cargar'); S.cat='TARJETAS'; $('g-cats').querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x.dataset.c==='TARJETAS'));
+    $('g-monto').value=$('s-monto').value; $('t-n').value=n; $('g-fecha').value=$('s-fecha').value||hoyISO();
+    S.modo='total'; $('t-modo').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m==='total'));
+    ajustarCat(); $('g-desc').focus();
+  };
+}
+['s-monto','s-n','s-fecha'].forEach(id=>$(id).addEventListener('input',()=>{ clearTimeout(S._sim); S._sim=setTimeout(simular,250); }));
+
 function armarCategorias(cats){
   $('g-cats').innerHTML = cats.map(c=>`<button class="cat" data-c="${esc(c)}"><span class="dot" style="background:${colorCat(c)}"></span>${esc(c.length>12?c.slice(0,10)+'.':c)}</button>`).join('');
   $('g-cats').onclick = e=>{ const b=e.target.closest('.cat'); if(!b) return; S.cat=b.dataset.c;
@@ -910,6 +985,7 @@ async function iniciar(){
     await cargar(S.anio);
     armarCategorias(S.data[S.anio].categorias);
     $('g-fecha').value = hoyISO();
+    $('s-fecha').value = hoyISO(); simular();
     render();
     irA('cargar');
     cargarTarjetas();
