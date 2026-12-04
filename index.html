@@ -1043,7 +1043,7 @@ async function guardarSaldo(monto, msg, calculado){
     let extra = calculado!=null ? Math.round(monto - calculado) : 0;
     if(extra > 0) await run('addIngreso',{fecha:fechaDelMesVisto(), concepto:'Ajuste de saldo (plata encontrada)', monto:extra});
     await run('guardarRestanteReal',{anio:S.anio, mes:S.mes, monto}); cerrar(); await cargar(S.anio,true);
-    toast(extra>0 ? `✨ Sumé ${fmt(extra)} como plata encontrada` : (msg||'Saldo real guardado'));
+    toast(extra>0 ? `¡Vamo Wawi!` : (msg||'Saldo real guardado'));
   }
   catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
 }
@@ -1161,7 +1161,7 @@ function contarEfectivo(){
       }
       const a=new Date().getFullYear(); if(S.init.anios.includes(a)) await cargar(a,true);
       await cargarEfectivo(); abrirEfectivo();
-      toast(dif>0?`✨ Sumé ${fmt(dif)} de plata encontrada`:`Registré ${fmt(-dif)} como gasto sin detalle`);
+      toast(dif>0?`¡Vamo Wawi!`:`Registré ${fmt(-dif)} como gasto sin detalle`);
     }catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); }
   };
 }
