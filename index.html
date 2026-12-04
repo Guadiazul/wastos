@@ -152,6 +152,8 @@
   .cal .gr button:disabled{opacity:.3}
   header{position:sticky}
   header .top{position:relative}
+  .efe{margin-top:8px;font-size:13px;background:rgba(255,255,255,.1);border-radius:12px;padding:8px 12px;cursor:pointer;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  .efe span{margin-left:auto;opacity:.7}
   /* fondo oscuro */
   .yearsel,.chip,.ojo{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#f3efff}
   .ojo{color:var(--lime)}
@@ -399,6 +401,7 @@
       <div id="g-rapidos-wrap" class="hidden"><label class="f">Carga rápida</label><div class="rapidos" id="g-rapidos"></div></div>
       <div id="g-solo-gasto"><label class="f">Categoría</label>
       <div class="cats" id="g-cats"></div>
+      <label class="chk" id="g-efe-wrap"><input type="checkbox" id="g-efe"> Lo pagué en efectivo 💵</label>
       <label class="chk hidden" id="g-super-wrap"><input type="checkbox" id="g-super"> Lo pagué con la tarjeta súper de la empresa</label>
       <div id="g-tarjeta" class="hidden">
         <label class="f">Tarjeta</label>
@@ -600,13 +603,16 @@ function render(){
 function renderInicio(d){
   const c = calcMes(d, S.mes);
   const pct = c.ingresos? Math.min(100, Math.max(0, c.total/c.ingresos*100)) : 0;
-  const dif = c.restanteReal ? c.disponible - c.restanteReal : null;
+  const esHoy = S.anio===new Date().getFullYear() && S.mes===new Date().getMonth();
+  const efe = esHoy ? efectivoSaldo() : 0, cuenta = c.disponible - efe;
+  const dif = c.restanteReal ? cuenta - c.restanteReal : null;
   $('hero').innerHTML = !c.existe ? `<div class="lbl">No hay hoja para ${S.init.meses[S.mes]} en ${S.anio}</div>` : `
     <div class="lbl">Disponible hoy · ${S.init.meses[S.mes].toLowerCase()}</div>
     <div class="big ${c.disponible<0?'neg':''}">${fmt(c.disponible)}</div>
     <div class="tras">${c.pendiente>0
       ? `Con deudas saldadas: <b class="pv">${fmt(c.restante)}</b>`
       : `✔ Ya pagaste todos los fijos del mes`}</div>
+    ${esHoy?`<div class="efe" id="h-efe">💵 Efectivo: <b class="pv">${fmt(efe)}</b> · En cuenta: <b class="pv">${fmt(cuenta)}</b> <span>›</span></div>`:''}
     <div class="lbl">${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</div>${c.otros?`<div class="lbl ingx">Incluye ${fmt(c.otros)} de otros ingresos</div>`:''}
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="stats">
@@ -616,12 +622,13 @@ function renderInicio(d){
     </div>
     <div class="real" id="h-real">Saldo real: <b>${c.restanteReal?fmt(c.restanteReal):'tocá para cargar'}</b>
       ${dif!==null?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>
-    ${c.restanteReal && Math.abs(c.restanteReal-c.disponible)<1
-      ? `<div class="coincide ok">✔ Coincide con lo disponible hoy</div>`
-      : `<div class="coincide"><div>¿Tu saldo real es <b class="pv">${fmt(c.disponible)}</b>?</div>
+    ${c.restanteReal && Math.abs(c.restanteReal-cuenta)<1
+      ? `<div class="coincide ok">✔ Coincide con lo calculado</div>`
+      : `<div class="coincide"><div>${efe?'¿En tu cuenta tenés':'¿Tu saldo real es'} <b class="pv">${fmt(cuenta)}</b>?</div>
           <span><button class="si" id="h-si">Sí, coincide</button><button class="no" id="h-no">No</button></span></div>`}`;
   const hr = $('h-real'); if(hr) hr.onclick = editarRestanteReal;
-  if($('h-si')) $('h-si').onclick = ()=>guardarSaldo(Math.round(c.disponible), '✔ Saldo real actualizado');
+  if($('h-si')) $('h-si').onclick = ()=>guardarSaldo(Math.round(cuenta), '✔ Saldo real actualizado', cuenta);
+  if($('h-efe')) $('h-efe').onclick = abrirEfectivo;
   if($('h-no')) $('h-no').onclick = editarRestanteReal;
 
   // donut
@@ -667,7 +674,7 @@ function renderInicio(d){
   $('movs-mes').textContent = S.init.meses[S.mes].toLowerCase()+' '+S.anio;
   $('movs').innerHTML = movs.length? movs.map(x=>`
     <div class="item tap" data-mov="${x.fila}"><span class="dot" style="background:${colorCat(x.cat)}"></span>
-      <div class="t"><div>${esc(x.desc||x.cat)}</div><div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div>
+      <div class="t"><div>${esc(descVista(x.desc)||x.cat)}</div><div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div>
       <div class="a" style="${x.monto<0?'color:var(--ok)':''}">${fmt(x.monto)}</div>
       <span class="muted" style="font-size:18px">›</span></div>`).join('') : '<div class="empty">Sin movimientos cargados</div>';
   $('movs').querySelectorAll('[data-mov]').forEach(el=>el.onclick=()=>verMov(movs.find(x=>x.fila==el.dataset.mov)));
@@ -840,8 +847,9 @@ async function guardarGasto(){
   const b=$('g-save'); b.disabled=true;
   try{
     const sup = S.cat==='COMIDA' && $('g-super').checked && superMensual()>0;
-    await run('addGasto',{cat:S.cat, monto, desc:(sup?'[Súper] ':'')+$('g-desc').value.trim(), fecha, noSuma:sup});
-    $('g-monto').value=''; $('g-desc').value=''; $('g-super').checked=false;
+    const efv = !sup && $('g-efe').checked;
+    await run('addGasto',{cat:S.cat, monto, desc:(sup?'[Súper] ':efv?'[Efectivo] ':'')+$('g-desc').value.trim(), fecha, noSuma:sup});
+    $('g-monto').value=''; $('g-desc').value=''; $('g-super').checked=false; $('g-efe').checked=false;
     if(S.init.anios.includes(anio)){
       S.anio=anio; S.mes=+fecha.slice(5,7)-1;
       await cargar(anio,true); render();
@@ -899,7 +907,7 @@ async function guardarTarjeta(){
 function verMov(x){
   if(!x) return;
   const cats = S.data[S.anio].categorias;
-  abrir(`<h3>${esc(x.desc||x.cat)}</h3>
+  abrir(`<h3>${esc(descVista(x.desc)||x.cat)}</h3>
     <div class="muted small">${esc(x.cat)} · ${x.fecha.slice(8)}/${x.fecha.slice(5,7)}/${x.fecha.slice(0,4)} · <b>${fmt(x.monto,true)}</b></div>
     <label class="f">Monto</label><input id="e-monto" class="in amount" inputmode="decimal" value="${String(x.monto).replace('.',',')}">
     <label class="f">Categoría</label><select id="e-cat" class="in">${cats.map(c=>`<option ${c===x.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
@@ -1023,19 +1031,32 @@ function editarSueldo(){
     catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
   };
 }
-async function guardarSaldo(monto, msg){
+function fechaDelMesVisto(){
+  const h=new Date();
+  if(S.anio===h.getFullYear() && S.mes===h.getMonth()) return hoyISO();
+  const u=new Date(S.anio,S.mes+1,0); return isoDe(u);
+}
+async function guardarSaldo(monto, msg, calculado){
   busy(true);
-  try{ await run('guardarRestanteReal',{anio:S.anio, mes:S.mes, monto}); cerrar(); await cargar(S.anio,true); if(msg) toast(msg); }
+  try{
+    // si tenés MÁS de lo calculado, la diferencia entra como "plata encontrada" y todo cierra en cero
+    let extra = calculado!=null ? Math.round(monto - calculado) : 0;
+    if(extra > 0) await run('addIngreso',{fecha:fechaDelMesVisto(), concepto:'Ajuste de saldo (plata encontrada)', monto:extra});
+    await run('guardarRestanteReal',{anio:S.anio, mes:S.mes, monto}); cerrar(); await cargar(S.anio,true);
+    toast(extra>0 ? `✨ Sumé ${fmt(extra)} como plata encontrada` : (msg||'Saldo real guardado'));
+  }
   catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); render(); }
 }
 function editarRestanteReal(){
-  const info = S.data[S.anio].meses[S.mes], disp = calcMes(S.data[S.anio], S.mes).disponible;
-  abrir(`<h3>Saldo real</h3><div class="muted small">Lo que efectivamente tenés hoy.</div>
-    <button class="btn sec" id="m-coincide" style="margin-top:14px">✔ Coincide con disponible hoy (${fmt(disp)})</button>
+  const info = S.data[S.anio].meses[S.mes], h=new Date();
+  const efe = (S.anio===h.getFullYear() && S.mes===h.getMonth()) ? efectivoSaldo() : 0;
+  const disp = calcMes(S.data[S.anio], S.mes).disponible - efe;
+  abrir(`<h3>${efe?'Saldo en tu cuenta':'Saldo real'}</h3><div class="muted small">${efe?'Lo que tenés en el banco, sin contar el efectivo.':'Lo que efectivamente tenés hoy.'} Si tenés más de lo calculado, la diferencia se suma como plata encontrada.</div>
+    <button class="btn sec" id="m-coincide" style="margin-top:14px">✔ Coincide con lo calculado (${fmt(disp)})</button>
     <label class="f">O escribí cuánto tenés</label><input id="m-monto" class="in amount" inputmode="decimal" value="${info.restanteReal?String(info.restanteReal).replace('.',','):''}">
     <button class="btn" id="m-ok">Guardar</button><button class="btn sec" onclick="cerrar()">Cancelar</button>`);
-  $('m-coincide').onclick = ()=>guardarSaldo(Math.round(disp), '✔ Saldo real actualizado');
-  $('m-ok').onclick = ()=>guardarSaldo(parseMonto($('m-monto').value));
+  $('m-coincide').onclick = ()=>guardarSaldo(Math.round(disp), '✔ Saldo real actualizado', disp);
+  $('m-ok').onclick = ()=>guardarSaldo(parseMonto($('m-monto').value), null, disp);
 }
 
 /* ---------- navegación ---------- */
@@ -1078,7 +1099,71 @@ function ajustarCat(){
   $('g-desc').placeholder = t ? 'Ej: FRAVEGA - Celular' : 'Ej: Nafta, Super, Uber';
   $('g-tip').classList.toggle('hidden', t);
   $('g-super-wrap').classList.toggle('hidden', !(S.cat==='COMIDA' && superMensual()>0));
+  $('g-efe-wrap').classList.toggle('hidden', t);
   if(!t){ $('t-prev').innerHTML=''; $('g-save').textContent='Guardar gasto'; } else prevTarjeta();
+}
+
+/* ---------- efectivo ---------- */
+const RE_EFE = /^\[efectivo\]\s*/i;
+const descVista = d => String(d||'').replace(RE_EFE,'💵 ');
+function gastosEfectivo(){ return Object.values(S.data).flatMap(d=>(d.movs||[]).filter(x=>!x.noSuma && RE_EFE.test(x.desc))); }
+function efectivoSaldo(){
+  return (S.efe?.movs||[]).reduce((s,x)=>s+x.monto,0) - gastosEfectivo().reduce((s,x)=>s+x.monto,0);
+}
+async function cargarEfectivo(){
+  try{ S.efe = await run('getEfectivo'); }catch(e){ S.efe = S.efe||{movs:[]}; }
+  render();
+}
+function abrirEfectivo(){
+  const saldo = efectivoSaldo();
+  const lista = [...(S.efe?.movs||[]).map(x=>({fecha:x.fecha, t:x.concepto, m:x.monto})),
+                 ...gastosEfectivo().map(x=>({fecha:x.fecha, t:descVista(x.desc).replace('💵 ','')||x.cat, m:-x.monto}))]
+                .sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,10);
+  abrir(`<h3>💵 Efectivo</h3>
+    <div class="muted small">Plata que tenés en la mano. Ya está incluida en tu disponible.</div>
+    <div style="font-size:30px;font-weight:800;margin:10px 0 4px">${fmt(saldo)}</div>
+    <div class="two"><button class="btn" id="ef-ret">Saqué del banco</button><button class="btn sec" id="ef-dep">Deposité</button></div>
+    <button class="btn sec" id="ef-contar">Contar mi efectivo</button>
+    ${lista.length?`<label class="f">Últimos movimientos</label><div class="list">${lista.map(x=>`<div class="item"><div class="t"><div>${esc(x.t)}</div><div class="muted small">${x.fecha.slice(8)}/${x.fecha.slice(5,7)}</div></div><div class="a" style="color:${x.m>0?'#4d7c0f':'#c2410c'}">${x.m>0?'+':''}${fmt(x.m)}</div></div>`).join('')}</div>`:''}
+    <button class="btn sec" onclick="cerrar()">Cerrar</button>`);
+  $('ef-ret').onclick = ()=>movEfectivo('Retiro del banco', 1);
+  $('ef-dep').onclick = ()=>movEfectivo('Depósito en el banco', -1);
+  $('ef-contar').onclick = contarEfectivo;
+}
+function movEfectivo(concepto, signo){
+  abrir(`<h3>${signo>0?'Saqué del banco':'Deposité en el banco'}</h3>
+    <div class="muted small">${signo>0?'Pasa de tu cuenta a tu bolsillo: tu total no cambia.':'Pasa de tu bolsillo a tu cuenta: tu total no cambia.'}</div>
+    <label class="f">Monto</label><input id="ef-monto" class="in amount" inputmode="decimal" placeholder="$ 0">
+    <button class="btn" id="ef-ok">Guardar</button><button class="btn sec" onclick="abrirEfectivo()">Volver</button>`);
+  $('ef-ok').onclick = async ()=>{
+    const m=parseMonto($('ef-monto').value); if(!m) return toast('Ingresá el monto');
+    busy(true);
+    try{ await run('addEfectivo',{fecha:hoyISO(), concepto, monto:signo*m}); await cargarEfectivo(); abrirEfectivo(); toast('Listo 💵'); }
+    catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); }
+  };
+}
+function contarEfectivo(){
+  const calc = efectivoSaldo();
+  abrir(`<h3>Contar mi efectivo</h3>
+    <div class="muted small">Según lo cargado deberías tener <b>${fmt(calc)}</b>. ¿Cuánto tenés de verdad?</div>
+    <label class="f">Tengo</label><input id="ef-real" class="in amount" inputmode="decimal" placeholder="$ 0">
+    <button class="btn" id="ef-ok">Guardar</button><button class="btn sec" onclick="abrirEfectivo()">Volver</button>`);
+  $('ef-ok').onclick = async ()=>{
+    const real=parseMonto($('ef-real').value), dif=Math.round(real-calc);
+    if(!dif){ toast('✔ Coincide'); abrirEfectivo(); return; }
+    busy(true);
+    try{
+      if(dif>0){ // apareció plata: entra como ingreso y como efectivo
+        await run('addIngreso',{fecha:hoyISO(), concepto:'Ajuste de efectivo (plata encontrada)', monto:dif});
+        await run('addEfectivo',{fecha:hoyISO(), concepto:'Ajuste (plata encontrada)', monto:dif});
+      } else { // falta plata: se registra como gasto en efectivo sin detalle
+        await run('addGasto',{cat:'NS/NC', monto:-dif, desc:'[Efectivo] Efectivo sin registrar', fecha:hoyISO()});
+      }
+      const a=new Date().getFullYear(); if(S.init.anios.includes(a)) await cargar(a,true);
+      await cargarEfectivo(); abrirEfectivo();
+      toast(dif>0?`✨ Sumé ${fmt(dif)} de plata encontrada`:`Registré ${fmt(-dif)} como gasto sin detalle`);
+    }catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); }
+  };
 }
 
 /* ---------- día a día ---------- */
@@ -1187,6 +1272,8 @@ function editarPlan(p){
     catch(e){ toast('Error: '+(e.message||e)); } finally{ busy(false); } };
 }
 $('d-add').onclick=()=>editarPlan(null);
+$('g-efe').onchange=()=>{ if($('g-efe').checked) $('g-super').checked=false; };
+$('g-super').onchange=()=>{ if($('g-super').checked) $('g-efe').checked=false; };
 $('d-cfg').onclick=async()=>{
   const cobro=$('d-cobro').value, sup=parseMonto($('d-super').value);
   if(!cobro) return toast('Elegí la fecha del próximo cobro');
@@ -1392,10 +1479,11 @@ function armarRapidos(){
   const cont = {}, hoy = hoyISO();
   Object.values(S.data).forEach(d=>(d.movs||[]).forEach(x=>{
     if(x.noSuma || x.cat==='TARJETAS' || !x.desc || x.fecha>hoy) return;
-    const k = x.desc.trim().toLowerCase().replace(/\s+/g,' ');
+    const dsc = x.desc.replace(RE_EFE,'').trim(); if(!dsc) return;
+    const k = dsc.toLowerCase().replace(/\s+/g,' ');
     if(k.length<2) return;
-    const c = cont[k] = cont[k] || {n:0, desc:x.desc.trim(), cat:x.cat, ult:''};
-    c.n++; if(x.fecha>=c.ult){ c.ult=x.fecha; c.cat=x.cat; c.desc=x.desc.trim(); }
+    const c = cont[k] = cont[k] || {n:0, desc:dsc, cat:x.cat, ult:''};
+    c.n++; if(x.fecha>=c.ult){ c.ult=x.fecha; c.cat=x.cat; c.desc=dsc; }
   }));
   const top = Object.values(cont).filter(c=>c.n>=2).sort((a,b)=>b.n-a.n||b.ult.localeCompare(a.ult)).slice(0,8);
   $('g-rapidos-wrap').classList.toggle('hidden', !top.length);
@@ -1548,6 +1636,7 @@ async function iniciar(){
     cargarTarjetas();
     cargarMetas();
     cargarPlan();
+    cargarEfectivo();
   }catch(e){ if(!e.auth) toast('No pude abrir la planilla: '+(e.message||e)); S.init=null; }
   finally{ busy(false); }
 }

@@ -424,6 +424,25 @@
     return { ok: true };
   }
 
+  /* ================= EFECTIVO ================= */
+  // Hoja "Efectivo": A fecha · B concepto · C monto (+ entra al bolsillo / − sale del bolsillo)
+  // Los gastos pagados en efectivo van a Gastos con "[Efectivo]" al principio del detalle.
+  async function getEfectivo() {
+    const m = await hojas();
+    if (m['Efectivo'] === undefined) return { movs: [] };
+    const v = await getValues(q('Efectivo') + 'A2:C');
+    const movs = [];
+    v.forEach(function (r, i) { const f = fechaISO(r[0]); if (!f || !r[1]) return; movs.push({ fila: i + 2, fecha: f, concepto: String(r[1]), monto: num(r[2]) }); });
+    return { movs: movs };
+  }
+  async function addEfectivo(p) {
+    await asegurarHoja('Efectivo', ['FECHA', 'CONCEPTO', 'MONTO (+ entra / − sale)']);
+    const monto = num(p.monto); if (!monto) throw new Error('Falta el monto');
+    await req('POST', BASE + sid() + '/values/' + enc(q('Efectivo') + 'A1:C1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
+      { values: [[serialISO(p.fecha), String(p.concepto || '').trim(), monto]] });
+    return { ok: true };
+  }
+
   /* ================= INGRESOS ================= */
   async function addIngreso(p) {
     const monto = num(p.monto);
@@ -548,7 +567,7 @@
 
   window.Finanzas = {
     login, logout, logueado, initAuth,
-    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, getMetas, guardarMeta, borrarMeta, addAporte, getPlan, guardarConfig, guardarPlan, borrarPlan, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
+    api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, getMetas, guardarMeta, borrarMeta, addAporte, getPlan, guardarConfig, guardarPlan, borrarPlan, getEfectivo, addEfectivo, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
     _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
   };
 })();
