@@ -172,6 +172,7 @@
   .hero{background:linear-gradient(145deg,#4c1d95,#7c3aed 70%,#8b5cf6);color:#fff;position:relative;overflow:hidden}
   .hero::after{content:'';position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:var(--orange);opacity:.25}
   .hero .lbl{opacity:.85;font-size:13px}
+  .okbadge{position:absolute;top:14px;right:14px;z-index:1;width:42px;height:42px;border-radius:50%;background:var(--lime);color:#1a2e05;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
   .hero .big{font-size:36px;font-weight:700;letter-spacing:-1px;margin:2px 0 4px}
   .hero .big{color:var(--lime)}
   .hero .tras{background:rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;font-size:13px;margin:4px 0 10px}
@@ -613,7 +614,7 @@ function renderInicio(d){
       ? `Con deudas saldadas: <b class="pv">${fmt(c.restante)}</b>`
       : `✔ Ya pagaste todos los fijos del mes`}</div>
     ${esHoy?`<div class="efe" id="h-efe">💵 Efectivo: <b class="pv">${fmt(efe)}</b> · En cuenta: <b class="pv">${fmt(cuenta)}</b> <span>›</span></div>`:''}
-    <div class="lbl">${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</div>${c.otros?`<div class="lbl ingx">Incluye ${fmt(c.otros)} de otros ingresos</div>`:''}
+    <div class="lbl">${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="stats">
       <div class="stat"><span>Fijos</span><b>${fmt(c.fijos)}</b></div>
@@ -621,9 +622,9 @@ function renderInicio(d){
       <div class="stat"><span>Tarjetas</span><b>${fmt(c.tarjetas)}</b></div>
     </div>
     <div class="real" id="h-real">Saldo real: <b>${c.restanteReal?fmt(c.restanteReal):'tocá para cargar'}</b>
-      ${dif!==null?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>
+      ${dif!==null && Math.abs(dif)>=1?` · Diferencia: <b>${fmt(dif)}</b>`:''}</div>
     ${c.restanteReal && Math.abs(c.restanteReal-cuenta)<1
-      ? `<div class="coincide ok">✔ Coincide con lo calculado</div>`
+      ? `<div class="okbadge" title="Todo en orden">✓</div>`
       : `<div class="coincide"><div>${efe?'¿En tu cuenta tenés':'¿Tu saldo real es'} <b class="pv">${fmt(cuenta)}</b>?</div>
           <span><button class="si" id="h-si">Sí, coincide</button><button class="no" id="h-no">No</button></span></div>`}`;
   const hr = $('h-real'); if(hr) hr.onclick = editarRestanteReal;
