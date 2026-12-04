@@ -178,6 +178,8 @@
   .hero .tras{background:rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;font-size:13px;margin:4px 0 10px}
   .hero .tras b{font-size:16px;color:#fff}
   .hero .big.neg{color:#fdba74}
+  .gbar{height:30px!important;position:relative;margin:14px 0 12px!important}
+  .gbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
   .bar{height:10px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;margin:12px 0 10px}
   .bar > i{display:block;height:100%;background:var(--lime);border-radius:99px;transition:width .4s}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -614,8 +616,7 @@ function renderInicio(d){
       ? `Con deudas saldadas: <b class="pv">${fmt(c.restante)}</b>`
       : `✔ Ya pagaste todos los fijos del mes`}</div>
     ${esHoy?`<div class="efe" id="h-efe">💵 Efectivo: <b class="pv">${fmt(efe)}</b> · En cuenta: <b class="pv">${fmt(cuenta)}</b> <span>›</span></div>`:''}
-    <div class="lbl">${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</div>
-    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="bar gbar"><i style="width:${pct}%"></i><span>${fmt(c.total)} de ${fmt(c.ingresos)} · ${Math.round(pct)}%</span></div>
     <div class="stats">
       <div class="stat"><span>Fijos</span><b>${fmt(c.fijos)}</b></div>
       <div class="stat"><span>Variables</span><b>${fmt(c.variables)}</b></div>
