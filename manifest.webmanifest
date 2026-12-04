@@ -1,6 +1,6 @@
 {
-  "name": "WASTOS",
-  "short_name": "WASTOS",
+  "name": "Wastos",
+  "short_name": "Wastos",
   "description": "Mis gastos, cuotas, fijos e ingresos, conectados a mi planilla de Google.",
   "start_url": "./",
   "scope": "./",
