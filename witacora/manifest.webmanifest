@@ -1,0 +1,17 @@
+{
+  "name": "Witácora",
+  "short_name": "Witácora",
+  "description": "Libros, películas, series, música y cosas que quiero hacer o comprar, conectados a mi planilla de Google.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1a20",
+  "theme_color": "#0d1a20",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
