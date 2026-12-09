@@ -34,7 +34,10 @@
       },
       error_callback: function (err) {
         const p = esperando; esperando = null;
-        if (p) p.rej(new Error(err && err.type === 'popup_closed' ? 'Cerraste la ventana de Google' : 'No se pudo iniciar sesión'));
+        const t = err && err.type;
+        if (p) p.rej(new Error(t === 'popup_closed' ? 'Cerraste la ventana de Google'
+          : t === 'popup_failed_to_open' ? 'Este navegador no deja abrir la ventana de Google. Abrí la app en Chrome: menú ⋮ → «Abrir en Chrome».'
+          : 'No se pudo iniciar sesión'));
       },
     });
     return true;
