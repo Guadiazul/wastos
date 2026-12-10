@@ -704,7 +704,8 @@ function renderInicio(d){
 function compacto(n){ if(enSecreto()) return ['∞','42k','69M','1,2B','🤷','7k','404'][Math.abs(Math.round(n||0))%7]; const a=Math.abs(n), s=n<0?'-':''; return a>=1e6? s+(a/1e6).toFixed(1).replace('.',',')+'M' : a>=1e3? s+Math.round(a/1e3)+'k' : s+Math.round(a); }
 
 /* ---------- tarjetas ---------- */
-const CIERRE = 26, VTO = 4;   // cierre el 26, vence el 4 (Visa y Mastercard)
+const TC = { VISA:{cierre:30, vto:8}, MASTERCARD:{cierre:26, vto:4} };   // cierre y vencimiento de cada tarjeta
+const tc = k => TC[k] || TC.VISA;
 const RE_CUOTA = /^(.*?)[\s\-]*(?:cuota|crota)\s*(\d+)(?:\s*\/\s*(\d+))?\s*$/i;
 function sumaMeses(y, m, k){ const d=new Date(y, m+k, 1); return {y:d.getFullYear(), m:d.getMonth()}; }
 function tarjetaDe(desc){ const t=desc.trim().toUpperCase(); return t.startsWith('MASTER')?'Mastercard':t.startsWith('VISA')?'Visa':'Otra'; }
@@ -743,7 +744,7 @@ function renderTarjetas(){
   if(!S.tarj){ $('t-hero').innerHTML='<div class="lbl">Cargando tarjetas…</div>'; return; }
   const h = new Date(), p = sumaMeses(h.getFullYear(), h.getMonth(), 1), p2 = sumaMeses(h.getFullYear(), h.getMonth(), 2);
   const a = totalMes(p.y,p.m), b = totalMes(p2.y,p2.m);
-  $('t-hero').innerHTML = `<div class="lbl">Próximo mes · resumen de ${S.init.meses[p.m].toLowerCase()} ${p.y} (vence el ${VTO})</div>
+  $('t-hero').innerHTML = `<div class="lbl">Próximo mes · resumen de ${S.init.meses[p.m].toLowerCase()} ${p.y} (Visa vence el ${TC.VISA.vto} · Master el ${TC.MASTERCARD.vto})</div>
     <div class="big">${fmt(a.total)}</div>
     <div class="stats">
       <div class="stat"><span>Visa</span><b>${fmt(a.Visa)}</b></div>
@@ -871,8 +872,8 @@ function planTarjeta(){
   const monto=parseMonto($('g-monto').value), n=Math.max(1,Math.min(60,+$('t-n').value||1));
   const desde=Math.min(n,Math.max(1,+$('t-desde').value||1));
   const f=($('g-fecha').value||hoyISO()).split('-').map(Number);
-  // cierre el 26: hasta el 26 entra en el resumen del mes siguiente; después, en el subsiguiente
-  const pr = sumaMeses(f[0], f[1]-1, f[2]<=CIERRE ? 1 : 2);
+  // hasta el cierre entra en el resumen del mes siguiente; después, en el subsiguiente
+  const pr = sumaMeses(f[0], f[1]-1, f[2]<=tc(S.card).cierre ? 1 : 2);
   if(!monto) return {n, desde, pr, cuotas:[]};
   const valor = S.modo==='total'? Math.round(monto/n*100)/100 : monto;
   const out=[];
@@ -886,7 +887,7 @@ function planTarjeta(){
 function prevTarjeta(){
   if(S.cat!=='TARJETAS' || S.tipo==='ingreso'){ $('t-prev').innerHTML=''; return; }
   const p = planTarjeta();
-  const head = `<div class="muted small" style="margin-top:10px">La ${p.desde>1?'cuota '+p.desde:'primera cuota'} entra en el resumen de <b>${S.init.meses[p.pr.m].toLowerCase()} ${p.pr.y}</b> (vence el ${VTO}/${p.pr.m+1}).</div>`;
+  const head = `<div class="muted small" style="margin-top:10px">La ${p.desde>1?'cuota '+p.desde:'primera cuota'} entra en el resumen de <b>${S.init.meses[p.pr.m].toLowerCase()} ${p.pr.y}</b> (vence el ${tc(S.card).vto}/${p.pr.m+1}).</div>`;
   if(!p.cuotas.length){ $('t-prev').innerHTML=head; $('g-save').textContent='Guardar compra con tarjeta'; return; }
   const sinLibro = p.cuotas.filter(c=>!S.init.anios.includes(c.anio));
   const totalPlan = p.cuotas.reduce((s,c)=>s+c.monto,0);
@@ -901,7 +902,7 @@ async function guardarTarjeta(){
   const desc = $('g-desc').value.trim(); if(!desc) return toast('Poné qué compraste');
   const b=$('g-save'); b.disabled=true;
   try{
-    const r = await run('addCuotas',{cat:'TARJETAS', tarjeta:S.card, desc, modo:S.modo, monto:p.monto, n:p.n, desde:p.desde, anio:p.pr.y, mes:p.pr.m, dia:VTO});
+    const r = await run('addCuotas',{cat:'TARJETAS', tarjeta:S.card, desc, modo:S.modo, monto:p.monto, n:p.n, desde:p.desde, anio:p.pr.y, mes:p.pr.m, dia:tc(S.card).vto});
     toast(`Listo: ${r.cantidad} cuota${r.cantidad>1?'s':''} en ${S.card==='VISA'?'Visa':'Mastercard'}`);
     $('g-monto').value=''; $('g-desc').value=''; $('t-n').value=1; $('t-desde').value=1;
     for(const a of r.anios) if(S.init.anios.includes(a)) await cargar(a,true);
@@ -1096,7 +1097,7 @@ $('f-anio').onclick = async ()=>{
 $('t-modo').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; S.modo=b.dataset.m;
   $('t-modo').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prevTarjeta(); };
 $('t-card').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; S.card=b.dataset.k;
-  $('t-card').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); };
+  $('t-card').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prevTarjeta(); };
 function ajustarCat(){
   const t = S.cat==='TARJETAS';
   $('g-tarjeta').classList.toggle('hidden',!t);
@@ -1503,7 +1504,7 @@ async function simular(){
   const monto=parseMonto($('s-monto').value), n=Math.max(1,Math.min(60,+$('s-n').value||1));
   if(!monto){ $('s-res').innerHTML='<div class="muted small" style="margin-top:10px">Poné el monto y las cuotas para ver cómo quedan tus próximos meses.</div>'; return; }
   const f=($('s-fecha').value||hoyISO()).split('-').map(Number);
-  const pr=sumaMeses(f[0], f[1]-1, f[2]<=CIERRE?1:2), cuota=Math.round(monto/n*100)/100;
+  const pr=sumaMeses(f[0], f[1]-1, f[2]<=tc('VISA').cierre?1:2), cuota=Math.round(monto/n*100)/100;
   const filas=[];
   for(let k=0;k<n;k++){
     const z=sumaMeses(pr.y,pr.m,k);
