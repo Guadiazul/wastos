@@ -490,6 +490,7 @@
     <h2>Hola de nuevo</h2>
     <p id="login-msg">Entrá con tu cuenta de Google para ver y cargar en tu planilla. Si ya entraste en Witácora o Wiaje, es la misma cuenta.</p>
     <button id="login-btn" class="wa-btn">Entrar con Google</button>
+    <button id="login-alt" class="wa-alt">¿No se abre la ventana? Entrar sin ventana</button>
     <div class="err" id="login-err"></div>
   </div>
 </div></div>
@@ -1629,7 +1630,8 @@ $('login-btn').onclick = async ()=>{
   }catch(e){ $('login-err').textContent = e.message||String(e); }
 };
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
-if(Finanzas.logueado()) iniciar(); else pedirLogin();
+$('login-alt').onclick = ()=>Finanzas.redireccion();
+if(Finanzas.logueado()) iniciar(); else { pedirLogin(); if(Finanzas.errorRedir()) $('login-err').textContent = Finanzas.errorRedir(); }
 
 async function iniciar(){
   busy(true);

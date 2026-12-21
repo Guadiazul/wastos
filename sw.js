@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra rápido y se pueda instalar.
 // Siempre intenta bajar la versión nueva primero, así las mejoras llegan solas.
-const CACHE = 'wastos-v3';
+const CACHE = 'wastos-v4';
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'sheets.js', 'wawapps.css', 'wawapps.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => {

@@ -17,10 +17,37 @@
 
   /* ================= LOGIN ================= */
   let token = null, tokenExp = 0, tokenClient = null, esperando = null;
-  try {
-    const t = JSON.parse(localStorage.getItem('mf_token') || 'null');
-    if (t && t.exp > Date.now() + 60000) { token = t.token; tokenExp = t.exp; }
-  } catch (e) {}
+  function leerToken() {
+    try {
+      const t = JSON.parse(localStorage.getItem('mf_token') || 'null');
+      if (t && t.exp > Date.now() + 60000) { token = t.token; tokenExp = t.exp; return true; }
+    } catch (e) {}
+    return false;
+  }
+  function guardarToken(t, segs) {
+    token = t; tokenExp = Date.now() + (Number(segs) || 3600) * 1000;
+    try { localStorage.setItem('mf_token', JSON.stringify({ token: token, exp: tokenExp })); } catch (e) {}
+  }
+  // Vuelta del login sin ventana: el token llega en la dirección (#access_token=…).
+  // Requiere https://guadiazul.github.io/wastos/ en "URI de redireccionamiento autorizados" del cliente OAuth.
+  let errorRedir = '';
+  (function () {
+    const h = location.hash.slice(1);
+    if (!h) return;
+    const p = new URLSearchParams(h);
+    if (p.get('state') !== 'wastos') return;
+    if (p.get('access_token')) guardarToken(p.get('access_token'), p.get('expires_in'));
+    else if (p.get('error')) errorRedir = p.get('error') === 'access_denied' ? 'No diste permiso a Google' : 'No se pudo iniciar sesión';
+    history.replaceState(null, '', location.pathname + location.search);
+  })();
+  leerToken();
+  // Login sin ventana: va a Google en la misma pestaña y vuelve con la sesión abierta.
+  function redireccion() {
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+      client_id: CONFIG.CLIENT_ID, redirect_uri: location.origin + location.pathname, response_type: 'token',
+      scope: SCOPE, include_granted_scopes: 'true', state: 'wastos', prompt: 'select_account',
+    });
+  }
 
   function initAuth() {
     if (tokenClient || !window.google || !google.accounts) return !!tokenClient;
@@ -30,27 +57,28 @@
       callback: function (r) {
         const p = esperando; esperando = null;
         if (r.error) { if (p) p.rej(new Error(r.error)); return; }
-        token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
-        try { localStorage.setItem('mf_token', JSON.stringify({ token: token, exp: tokenExp })); } catch (e) {}
+        guardarToken(r.access_token, r.expires_in);
         if (p) p.res(token);
       },
       error_callback: function (err) {
         const p = esperando; esperando = null;
-        if (p) p.rej(new Error(err && err.type === 'popup_closed' ? 'Cerraste la ventana de Google' : 'No se pudo iniciar sesión'));
+        const t = err && err.type;
+        if (t === 'popup_failed_to_open') { redireccion(); return; }   // sin ventana: entra por redirección
+        if (p) p.rej(new Error(t === 'popup_closed' ? 'Cerraste la ventana de Google' : 'No se pudo iniciar sesión'));
       },
     });
     return true;
   }
 
-  // Debe llamarse desde un toque del usuario (abre la ventana de Google)
+  // Se llama desde un toque (abre la ventana de Google; si no se puede, entra sin ventana)
   function login(forzar) {
-    if (!initAuth()) return Promise.reject(new Error('Google todavía no cargó, probá de nuevo en un segundo'));
+    if (!initAuth()) { redireccion(); return new Promise(function () {}); }
     return new Promise(function (res, rej) {
       esperando = { res: res, rej: rej };
       tokenClient.requestAccessToken({ prompt: forzar ? 'consent' : '' });
     });
   }
-  function logueado() { return !!token && tokenExp > Date.now() + 30000; }
+  function logueado() { if (!token || tokenExp <= Date.now() + 30000) leerToken(); return !!token && tokenExp > Date.now() + 30000; }
   function logout() {
     try { if (token && google.accounts) google.accounts.oauth2.revoke(token, function () {}); } catch (e) {}
     token = null; tokenExp = 0; try { localStorage.removeItem('mf_token'); } catch (e) {}
@@ -566,7 +594,7 @@
   }
 
   window.Finanzas = {
-    login, logout, logueado, initAuth,
+    login, redireccion, errorRedir: () => errorRedir, logout, logueado, initAuth,
     api: { getInit, getResumen, getTarjetas, addGasto, addCuotas, deleteMov, updateMov, addIngreso, deleteIngreso, getMetas, guardarMeta, borrarMeta, addAporte, getPlan, guardarConfig, guardarPlan, borrarPlan, getEfectivo, addEfectivo, guardarFijo, marcarPago, guardarSueldo, guardarRestanteReal, prepararAnio },
     _internos: { estructura, fechaISO, serialISO, serialDe, num, planCuotas, col },
   };
