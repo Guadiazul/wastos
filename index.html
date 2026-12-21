@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-app="wastos">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
@@ -9,8 +9,11 @@
 <meta name="apple-mobile-web-app-title" content="Wastos">
 <title>Wastos</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="wawapps.css" as="style">
 <script src="config.js"></script>
 <script src="sheets.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -23,9 +26,9 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);
-    font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+    font:15px/1.4 Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   button,input,select,textarea{font:inherit;color:inherit}
-  .app{max-width:560px;margin:0 auto;padding:0 14px calc(92px + env(safe-area-inset-bottom))}
+  .app{max-width:560px;margin:0 auto;padding:0 16px calc(92px + env(safe-area-inset-bottom))}
 
   /* header */
   header{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 4px}
@@ -52,32 +55,32 @@
     background:var(--lime);opacity:.13;pointer-events:none}
   .card:nth-of-type(even)::after{left:auto;right:-50px;background:var(--orange);opacity:.16}
   .card h2{color:var(--lime)!important}
-  .card .in{color:#1e1433;border-color:transparent}
-  .card .in:focus{box-shadow:0 0 0 3px rgba(163,230,53,.45)}
-  .card .cat{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
-  .card .cat.on{background:var(--lime);border-color:var(--lime);color:#1a2e05}
-  .card .seg{background:rgba(255,255,255,.12)}
-  .card .seg button{color:#fff}
-  .card .seg button.on{background:var(--lime);color:#1a2e05}
-  .card .btn{background:var(--orange);box-shadow:0 4px 14px rgba(249,115,22,.35)}
-  .card .btn.sec{background:var(--lime-soft);color:var(--lime-ink);box-shadow:none}
-  .card .btn.danger{background:rgba(253,186,116,.18);color:#fdba74;box-shadow:none}
-  .card .pay{background:var(--orange);color:#fff}
-  .card .pay.ok{background:var(--lime-soft);color:var(--lime-ink)}
-  .card .progress > i{background:var(--lime)}
-  .card .preview{background:rgba(0,0,0,.18)}
-  .card .tc{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
-  .card .dot{box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
-  .card .icon{color:#d9cdf7}
-  .card .alerta{background:rgba(249,115,22,.18);border-color:rgba(249,115,22,.4);color:#fed7aa}
+  :is(.card,.sheet) .in{color:#1e1433;border-color:transparent}
+  :is(.card,.sheet) .in:focus{box-shadow:0 0 0 3px rgba(163,230,53,.45)}
+  :is(.card,.sheet) .cat{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18);color:#fff}
+  :is(.card,.sheet) .cat.on{background:var(--lime);border-color:var(--lime);color:#1a2e05}
+  :is(.card,.sheet) .seg{background:rgba(255,255,255,.12)}
+  :is(.card,.sheet) .seg button{color:#fff}
+  :is(.card,.sheet) .seg button.on{background:var(--lime);color:#1a2e05}
+  :is(.card,.sheet) .btn{background:var(--orange);box-shadow:0 4px 14px rgba(249,115,22,.35)}
+  :is(.card,.sheet) .btn.sec{background:var(--lime-soft);color:var(--lime-ink);box-shadow:none}
+  :is(.card,.sheet) .btn.danger{background:rgba(253,186,116,.18);color:#fdba74;box-shadow:none}
+  :is(.card,.sheet) .pay{background:var(--orange);color:#fff}
+  :is(.card,.sheet) .pay.ok{background:var(--lime-soft);color:var(--lime-ink)}
+  :is(.card,.sheet) .progress > i{background:var(--lime)}
+  :is(.card,.sheet) .preview{background:rgba(0,0,0,.18)}
+  :is(.card,.sheet) .tc{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+  :is(.card,.sheet) .dot{box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
+  :is(.card,.sheet) .icon{color:#d9cdf7}
+  :is(.card,.sheet) .alerta{background:rgba(249,115,22,.18);border-color:rgba(249,115,22,.4);color:#fed7aa}
   #donut svg path{stroke:rgba(255,255,255,.7);stroke-width:1}
   #donut svg circle{stroke-opacity:1}
   #donut svg text{fill:#fff}
-  .card .ycol .f{background:var(--lime)}
-  .card .ycol .s{border-top-color:#fff}
+  :is(.card,.sheet) .ycol .f{background:var(--lime)}
+  :is(.card,.sheet) .ycol .s{border-top-color:#fff}
   .logo{height:70px;width:auto;display:block;margin:0 0 -2px -4px}
   /* banner: tarjeta que sale desde el costado */
-  .banner{margin:0 0 0 -14px;flex:0 0 auto}
+  .banner{margin:0 0 0 -16px;flex:0 0 auto}
 
   .mesrow{display:flex;align-items:center;gap:8px;padding:8px 0;position:sticky;top:0;z-index:5;background:var(--bg)}
   .mesrow .yearsel{flex:0 0 auto;padding:6px 8px}
@@ -163,7 +166,7 @@
   nav{background:#1a0f33!important;border-top-color:rgba(255,255,255,.1)!important}
   nav button.on{color:var(--lime)!important}
   .loading{background:rgba(18,10,36,.7)!important}
-  .sheet{--ink:#1e1433;--muted:#6b6280;--line:#e9e4f3;color:#1e1433}
+  .sheet{--accent:#c4b5fd;--accent-soft:rgba(255,255,255,.14);--lime-ink:#bef264;--lime-soft:rgba(163,230,53,.2);--ok:#bef264;--bad:#fdba74;--bg:rgba(0,0,0,.22)}
   .card{box-shadow:0 8px 24px rgba(0,0,0,.35)}
   #salir{color:var(--muted)}
   .card .ybars:has(.on) .ycol:not(.on){opacity:.6}
@@ -312,7 +315,7 @@
   .espia .sombrero, .espia .cabeza{transform-box:view-box}
   /* la palabra se guarda en la billetera */
   .bwrap{position:relative;display:block}
-  .bwrap img{display:block;height:54px;width:auto}
+  .bwrap img{display:block;height:var(--wa-banner-h,62px);width:auto}
   .bwrap .palabra{position:absolute;left:0;top:0;transform-origin:26% 58%;transition:transform .9s cubic-bezier(.55,-0.35,.6,1), opacity .9s ease-in}
   body.priv .bwrap .palabra{transform:scale(.04) rotate(-35deg);opacity:0;transition:transform .8s cubic-bezier(.5,0,.75,0), opacity .8s ease-in}
   .tc{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:10px;background:#fff}
@@ -327,25 +330,23 @@
   .tc.fin{opacity:.6}
   details.vieja summary{cursor:pointer;margin-top:12px;font-size:13px;color:var(--muted)}
   .marca{font-weight:900;letter-spacing:.06em;color:var(--accent);text-shadow:2px 2px 0 var(--lime)}
-  .login{position:fixed;inset:0;z-index:40;background:linear-gradient(160deg,#4c1d95,#7c3aed 65%,#8b5cf6);display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;color:#fff}
-  .login.on{display:flex}
-  .login img{width:132px;height:132px;border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-  .login h1{font-size:44px;margin:22px 0 8px;font-weight:900;letter-spacing:.06em;color:var(--lime);text-shadow:3px 3px 0 var(--orange)}
-  .login p{opacity:.85;margin:0 0 26px;max-width:300px}
-  .login button{border:0;border-radius:14px;padding:15px 22px;font-weight:700;font-size:16px;background:var(--lime);color:#1a2e05;cursor:pointer;min-width:240px}
-  .login .err{color:#fed7aa;font-size:13px;margin-top:14px;min-height:18px}
+  .login{position:fixed;inset:0;z-index:40;background:var(--wa-bg,#0f0624);display:none;overflow:auto}
+  .login.on{display:block}
+  .login .in-login{max-width:560px;margin:0 auto;padding:0 16px}
+  .login .wa-login{margin-top:36px}
   .empty{text-align:center;color:var(--muted);padding:14px 0;font-size:14px}
   .hidden{display:none!important}
 </style>
 </head>
 <body>
 <div class="app">
-  <header>
-    <div class="top">
-      <h1 class="banner"><span class="bwrap"><img src="icons/banner-base.jpg" alt="Wa$to$"><img class="palabra" src="icons/banner-palabra.png" alt=""></span></h1>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button class="ojo" id="ojo" title="Ocultar montos"></button>
-        <button id="year" class="yearsel"></button>
+  <header class="wa-header">
+    <div class="top wa-top">
+      <h1 class="banner wa-banner"><span class="bwrap"><img src="icons/banner-base.jpg" alt="Wa$to$"><img class="palabra" src="icons/banner-palabra.png" alt=""></span></h1>
+      <div class="wa-actions">
+        <button id="year" class="yearsel wa-pill"></button>
+        <button class="ojo wa-hbtn" id="ojo" title="Ocultar montos"></button>
+        <button class="wa-hbtn" data-wa-apps aria-label="Tus apps"></button>
       </div>
       <div class="cal" id="cal"></div>
     </div>
@@ -472,24 +473,26 @@
   </section>
 </div>
 
-<nav><div class="in2">
-  <button data-v="metas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Metas</button>
-  <button data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Inicio</button>
-  <button data-v="cargar" class="plus on"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span>Cargar</button>
-  <button data-v="tarjetas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Tarjetas</button>
-  <button data-v="fijos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Ingresos<br>y fijos</button>
+<nav class="wa-tabbar"><div class="in2 wa-tabs">
+  <button data-v="metas" class="wa-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Metas</button>
+  <button data-v="inicio" class="wa-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Inicio</button>
+  <button data-v="cargar" class="wa-tab plus on"><span class="c wa-fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span>Cargar</button>
+  <button data-v="tarjetas" class="wa-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>Tarjetas</button>
+  <button data-v="fijos" class="wa-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Ingresos<br>y fijos</button>
 </div></nav>
 
-<div class="scrim" id="scrim"><div class="sheet" id="sheet"></div></div>
-<div class="toast" id="toast"></div>
+<div class="scrim" id="scrim"><div class="sheet wa-sheet" id="sheet"></div></div>
+<div class="toast wa-toast" id="toast"></div>
 <div class="loading" id="loading"><div class="spin"></div></div>
-<div class="login" id="login">
-  <img src="icons/icon-192.png" alt="">
-  <h1>Wastos</h1>
-  <p id="login-msg">Entrá con tu cuenta de Google para ver y cargar en tu planilla.</p>
-  <button id="login-btn">Entrar con Google</button>
-  <div class="err" id="login-err"></div>
-</div>
+<div class="login" id="login"><div class="in-login">
+  <div class="wa-header"><div class="wa-top"><h1 class="wa-banner"><img src="icons/banner-wastos.jpg" alt="Wa$to$"></h1></div></div>
+  <div class="wa-login">
+    <h2>Hola de nuevo</h2>
+    <p id="login-msg">Entrá con tu cuenta de Google para ver y cargar en tu planilla. Si ya entraste en Witácora o Wiaje, es la misma cuenta.</p>
+    <button id="login-btn" class="wa-btn">Entrar con Google</button>
+    <div class="err" id="login-err"></div>
+  </div>
+</div></div>
 
 <script>
 const PALETA = ['#6d28d9','#f97316','#65a30d','#a78bfa','#fb923c','#84cc16','#4c1d95','#c2410c','#3f6212','#c4b5fd','#fdba74','#bef264','#7c3aed','#ea580c'];
@@ -1647,5 +1650,7 @@ async function iniciar(){
   finally{ busy(false); }
 }
 </script>
+<link rel="stylesheet" href="wawapps.css">
+<script src="wawapps.js"></script>
 </body>
 </html>
