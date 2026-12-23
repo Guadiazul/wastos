@@ -1,9 +1,9 @@
-/* Wawapps · menú "Tus apps", igual en WASTOS, Witácora y Wiaje.
+/* Wawapps · menú "Tus apps", igual en Wastos, Witácora y Wiaje.
    Este archivo es IGUAL en los tres repos. La app actual se marca con <html data-app="...">.
    Cualquier botón con el atributo data-wa-apps abre el menú. */
 (function () {
   var APPS = [
-    { id: 'wastos',   name: 'WASTOS',   sub: 'Gastos y metas',          url: 'https://guadiazul.github.io/wastos/' },
+    { id: 'wastos',   name: 'Wastos',   sub: 'Gastos y metas',          url: 'https://guadiazul.github.io/wastos/' },
     { id: 'witacora', name: 'Witácora', sub: 'Libros, pelis y ganas',   url: 'https://guadiazul.github.io/witacora/' },
     { id: 'wiaje',    name: 'Wiaje',    sub: 'Pendientes del viaje',    url: 'https://guadiazul.github.io/wiaje/' }
   ];
