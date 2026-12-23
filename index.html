@@ -678,8 +678,8 @@ function renderInicio(d){
   $('ychart').querySelectorAll('.ycol[data-m]').forEach(el=>el.onclick=()=>{ S.mes=+el.dataset.m; render(); });
 
   // movimientos
-  // solo lo que suma, en el orden en que se cargó (lo último arriba)
-  const movs = c.movs.filter(x=>!x.noSuma).sort((a,b)=>a.fila-b.fila);
+  // solo lo que suma, por fecha: lo más reciente arriba (si es el mismo día, lo último cargado arriba)
+  const movs = c.movs.filter(x=>!x.noSuma).sort((a,b)=>b.fecha.localeCompare(a.fecha) || a.fila-b.fila);
   $('movs-mes').textContent = S.init.meses[S.mes].toLowerCase()+' '+S.anio;
   $('movs').innerHTML = movs.length? movs.map(x=>`
     <div class="item tap" data-mov="${x.fila}"><span class="dot" style="background:${colorCat(x.cat)}"></span>
