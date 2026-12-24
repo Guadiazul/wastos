@@ -958,28 +958,40 @@ function editarFijo(f){
   const nuevo = !f, d = S.data[S.anio], sig = S.init.anios.includes(S.anio+1);
   const mesTxt = S.init.meses[S.mes];
   abrir(`<h3>${nuevo?'Nuevo gasto fijo':'Editar gasto fijo'}</h3>
-    <div class="muted small">Se aplica desde ${mesTxt} ${S.anio} hasta diciembre.</div>
+    <div class="seg" id="m-cuando" style="margin-top:12px"><button data-k="anio" class="on">Todo el año</button><button data-k="mes">Solo ${mesTxt.toLowerCase()}</button></div>
+    <div class="muted small" id="m-cuando-txt" style="margin-top:6px">Se aplica desde ${mesTxt.toLowerCase()} hasta diciembre.</div>
     ${nuevo?`<label class="f">Categoría</label><select id="m-cat" class="in">${d.categorias.map(c=>`<option>${esc(c)}</option>`).join('')}</select>`
            :`<div class="group" style="margin-top:12px">${esc(f.cat)}</div>`}
     <label class="f">Nombre</label><input id="m-nombre" class="in" value="${esc(f?f.nombre:'')}" placeholder="Ej: Alquiler">
-    <label class="f">Monto mensual</label><input id="m-monto" class="in amount" inputmode="decimal" value="${f?String(f.monto).replace('.',','):''}">
-    ${sig?`<label class="check"><input type="checkbox" id="m-sig" checked> Seguir también en ${S.anio+1}</label>`:''}
+    <label class="f" id="m-monto-lbl">Monto mensual</label><input id="m-monto" class="in amount" inputmode="decimal" value="${f?String(f.monto).replace('.',','):''}">
+    ${sig?`<label class="check" id="m-sig-wrap"><input type="checkbox" id="m-sig" checked> Seguir también en ${S.anio+1}</label>`:''}
     <button class="btn" id="m-ok">Guardar</button>
     ${nuevo?'':`<button class="btn danger" id="m-del">Quitar desde ${mesTxt}</button>`}
     <button class="btn sec" onclick="cerrar()">Cancelar</button>`);
+  const mt = mesTxt.toLowerCase();
+  $('m-cuando').onclick = e=>{ const b=e.target.closest('button'); if(!b) return;
+    $('m-cuando').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    const solo = b.dataset.k==='mes';
+    $('m-cuando-txt').textContent = solo ? `Solo para ${mt}: no se repite los otros meses.` : `Se aplica desde ${mt} hasta diciembre.`;
+    if($('m-sig-wrap')) $('m-sig-wrap').classList.toggle('hidden', solo);
+    $('m-monto-lbl').textContent = solo ? 'Monto' : 'Monto mensual';
+    if($('m-del')) $('m-del').textContent = solo ? `Quitar solo de ${mt}` : `Quitar desde ${mesTxt}`;
+  };
   $('m-ok').onclick = ()=>guardarFijoUI(f,'set');
-  if(!nuevo) $('m-del').onclick = ()=>{ if(confirm('¿Quitar este gasto fijo desde '+mesTxt+' en adelante?')) guardarFijoUI(f,'remove'); };
+  if(!nuevo) $('m-del').onclick = ()=>{ const solo=$('m-cuando').querySelector('.on').dataset.k==='mes';
+    if(confirm(solo?`¿Quitar este gasto solo de ${mt}?`:'¿Quitar este gasto fijo desde '+mesTxt+' en adelante?')) guardarFijoUI(f,'remove'); };
 }
 async function guardarFijoUI(f, accion){
   const nombre=$('m-nombre').value.trim(), monto=parseMonto($('m-monto').value);
   if(accion==='set' && (!nombre || !monto)) return toast('Completá nombre y monto');
   const cat = f? f.cat : $('m-cat').value;
-  const seguir = $('m-sig')? $('m-sig').checked : false;
+  const soloMes = $('m-cuando')?.querySelector('.on')?.dataset.k==='mes';
+  const seguir = !soloMes && ($('m-sig')? $('m-sig').checked : false);
   busy(true);
   try{
-    const r = await run('guardarFijo',{anio:S.anio, mes:S.mes, cat, nombreOriginal:f?f.nombre:'', fila:f?f.fila:null, nombre, monto, accion, seguirAnioSiguiente:seguir});
+    const r = await run('guardarFijo',{anio:S.anio, mes:S.mes, cat, nombreOriginal:f?f.nombre:'', fila:f?f.fila:null, nombre, monto, accion, seguirAnioSiguiente:seguir, soloMes});
     cerrar();
-    toast(accion==='remove'?`Quitado de ${r.cambiados} mes(es)`:`Actualizado en ${r.cambiados} mes(es)`+(r.sinLugar.length?` · sin lugar en: ${r.sinLugar.join(', ')}`:''));
+    toast(accion==='remove'?(soloMes?'Quitado de este mes':`Quitado de ${r.cambiados} meses`):(soloMes?'Guardado solo para este mes':`Actualizado en ${r.cambiados} meses`)+(r.sinLugar.length?` · sin lugar en: ${r.sinLugar.join(', ')}`:''));
     await cargar(S.anio,true); if(seguir) await cargar(S.anio+1,true);
   }catch(e){ toast('Error: '+(e.message||e)); }
   finally{ busy(false); render(); }

@@ -497,8 +497,8 @@
     if (usarFila && p.fila && e.fijos.indexOf(Number(p.fila)) >= 0 &&
       String(celda(v, p.fila, COL_CAT) || '').trim() === p.cat && norm(celda(v, p.fila, COL_CONCEPTO)) === norm(p.nombreOriginal)) fila = Number(p.fila);
     if (fila < 0 && buscado) e.fijos.forEach(f => { if (fila < 0 && String(celda(v, f, COL_CAT) || '').trim() === p.cat && norm(celda(v, f, COL_CONCEPTO)) === buscado) fila = f; });
-    const nMeses = 12 - desdeMes;
-    const rangoMeses = f => q(hoja) + col(COL_ENERO + desdeMes) + f + ':' + col(COL_ENERO + 11) + f;
+    const nMeses = p.soloMes ? 1 : 12 - desdeMes;   // solo este mes, o desde este mes hasta diciembre
+    const rangoMeses = f => q(hoja) + col(COL_ENERO + desdeMes) + f + ':' + col(COL_ENERO + desdeMes + nMeses - 1) + f;
     if (p.accion === 'remove') { if (fila > 0) await clearRange(rangoMeses(fila)); return; }
     if (fila < 0) {
       const deCat = e.fijos.filter(f => String(celda(v, f, COL_CAT) || '').trim() === p.cat);
@@ -519,8 +519,8 @@
   async function guardarFijo(p) {
     const anio = Number(p.anio), nombre = String(p.nombre || '').trim(), monto = num(p.monto);
     await aplicarFijo(anio, p, Number(p.mes), nombre, monto, true);
-    let cambiados = 12 - Number(p.mes);
-    if (p.seguirAnioSiguiente && (await hojas(true))[String(anio + 1)] !== undefined) { await aplicarFijo(anio + 1, p, 0, nombre, monto, false); cambiados += 12; }
+    let cambiados = p.soloMes ? 1 : 12 - Number(p.mes);
+    if (!p.soloMes && p.seguirAnioSiguiente && (await hojas(true))[String(anio + 1)] !== undefined) { await aplicarFijo(anio + 1, p, 0, nombre, monto, false); cambiados += 12; }
     return { ok: true, cambiados: cambiados, sinLugar: [] };
   }
 
