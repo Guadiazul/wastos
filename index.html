@@ -1063,6 +1063,7 @@ async function guardarSaldo(monto, msg, calculado){
   try{
     // si tenés MÁS de lo calculado, la diferencia entra como "plata encontrada" y todo cierra en cero
     let extra = calculado!=null ? Math.round(monto - calculado) : 0;
+    if(extra > 0 && !confirm(`Pusiste ${fmtReal(monto)} y la app calcula ${fmtReal(calculado)}.\n¿Sumo ${fmtReal(extra)} como plata encontrada?\n\n(Si te equivocaste al escribir, tocá Cancelar.)`)) return;
     if(extra > 0) await run('addIngreso',{fecha:fechaDelMesVisto(), concepto:'Ajuste de saldo (plata encontrada)', monto:extra});
     await run('guardarRestanteReal',{anio:S.anio, mes:S.mes, monto}); cerrar(); await cargar(S.anio,true);
     toast(extra>0 ? `¡Vamo Wawi!` : (msg||'Saldo real guardado'));
